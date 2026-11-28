@@ -1138,15 +1138,10 @@ impl ServiceCore {
             ServiceRequest::ForgetRememberedTitle {
                 session_token,
                 title_id,
-                super_password,
             } => {
+                // An administrator session is enough: a remembered title
+                // expires on its own within hours anyway.
                 authorize(runtime, &session_token, now_ms)?;
-                if runtime.stored.super_password_hash.is_some() {
-                    if let Err(error) = self.authenticate_super(runtime, super_password, now_ms) {
-                        audit(runtime, now_ms, "remembered_title_forgotten", "denied");
-                        return Err(error);
-                    }
-                }
                 let index = runtime
                     .stored
                     .remembered_titles
@@ -3419,7 +3414,6 @@ mod tests {
                 "forget",
                 "forget-nonce",
                 ServiceRequest::ForgetRememberedTitle {
-                    super_password: None,
                     session_token: session.clone(),
                     title_id: remembered.id.clone(),
                 },
@@ -3446,7 +3440,6 @@ mod tests {
                     "forget-missing",
                     "forget-missing-nonce",
                     ServiceRequest::ForgetRememberedTitle {
-                        super_password: None,
                         session_token: session,
                         title_id: remembered.id.clone(),
                     },
@@ -5759,7 +5752,7 @@ mod tests {
     }
 
     #[test]
-    fn remembered_title_and_network_restore_require_super_once_configured() {
+    fn administrator_forgets_remembered_titles_but_network_restore_requires_super() {
         let directory = tempfile::tempdir().unwrap();
         let now = local_ms(0, 19, 0);
         let (core, session) = network_core(directory.path(), network_policy(), now);
@@ -5776,33 +5769,19 @@ mod tests {
             });
             persist(&mut runtime).unwrap();
         }
-        let forget = |secret: Option<&str>, nonce: &str| {
-            core.handle(
-                request(
-                    nonce,
-                    nonce,
-                    ServiceRequest::ForgetRememberedTitle {
-                        session_token: session.clone(),
-                        title_id: "remembered".into(),
-                        super_password: secret.map(str::to_owned),
-                    },
-                ),
-                now + 2,
-            )
-        };
-        assert_eq!(
-            forget(None, "forget-missing").result.unwrap_err().code,
-            ServiceErrorCode::SuperPasswordRequired
-        );
-        assert_eq!(
-            forget(Some("long-test-password"), "forget-admin")
-                .result
-                .unwrap_err()
-                .code,
-            ServiceErrorCode::AuthenticationFailed
-        );
-        assert_eq!(disk_state(directory.path()).remembered_titles.len(), 1);
-        success(forget(Some("distinct-super-password"), "forget-super"));
+        // Even with a super password configured, the administrator session
+        // alone may forget a remembered title.
+        success(core.handle(
+            request(
+                "forget-admin",
+                "forget-admin",
+                ServiceRequest::ForgetRememberedTitle {
+                    session_token: session.clone(),
+                    title_id: "remembered".into(),
+                },
+            ),
+            now + 2,
+        ));
         assert!(disk_state(directory.path()).remembered_titles.is_empty());
         assert_eq!(
             restore(

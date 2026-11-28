@@ -149,13 +149,11 @@ pub enum ServiceRequest {
         #[serde(default)]
         misjudged: bool,
     },
-    /// Stop closing windows that show one remembered title. Requires the
-    /// super password once one is configured.
+    /// Stop closing windows that show one remembered title. An administrator
+    /// session is enough: the super password is not required.
     ForgetRememberedTitle {
         session_token: String,
         title_id: String,
-        #[serde(default)]
-        super_password: Option<String>,
     },
     /// Always allow one currently banned executable and lift its ban, in one
     /// step against `expected_revision`. Requires the super password once one
@@ -329,10 +327,6 @@ impl ServiceRequest {
                 validate_password(second)?;
             }
             Self::PutPolicy {
-                super_password: Some(password),
-                ..
-            }
-            | Self::ForgetRememberedTitle {
                 super_password: Some(password),
                 ..
             }
@@ -1390,7 +1384,6 @@ mod tests {
                 ServiceRequest::ForgetRememberedTitle {
                     session_token: "session-1".into(),
                     title_id: title_id.into(),
-                    super_password: None,
                 },
                 client,
             )

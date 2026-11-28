@@ -783,10 +783,9 @@ mod local_backend {
         runtime: State<'_, ConsoleRuntime>,
         session_token: String,
         title_id: String,
-        super_password: Option<String>,
     ) -> Result<(), ConsoleError> {
         authorize(&runtime, &session_token)?;
-        let _ = (title_id, super_password.map(Zeroizing::new));
+        let _ = title_id;
         Ok(())
     }
 
@@ -1632,12 +1631,10 @@ mod service_backend {
     fn forget_remembered_title(
         session_token: String,
         title_id: String,
-        super_password: Option<String>,
     ) -> Result<(), ConsoleError> {
         acknowledged(request(ServiceRequest::ForgetRememberedTitle {
             session_token,
             title_id,
-            super_password,
         })?)
     }
 

@@ -317,8 +317,8 @@ export async function listRememberedTitles(sessionToken: string, offset: number,
   return { items: matching.slice(offset, offset + rememberedTitlePageSize), total: matching.length };
 }
 
-export async function forgetRememberedTitle(sessionToken: string, titleId: string, superPassword?: string): Promise<void> {
-  if (isTauri()) return invoke("forget_remembered_title", { sessionToken, titleId, superPassword });
+export async function forgetRememberedTitle(sessionToken: string, titleId: string): Promise<void> {
+  if (isTauri()) return invoke("forget_remembered_title", { sessionToken, titleId });
   localStorage.setItem(browserTitlesKey, JSON.stringify(browserTitles().filter((item) => item.id !== titleId)));
 }
 
