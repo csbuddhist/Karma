@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="accessibility_service_label">Karma 保护</string>
-    <string name="accessibility_service_description">Karma 完全在本机检查屏幕内容，关闭显示露骨图片或被禁止内容的应用。截图不会被保存或上传。关闭此服务需要管理员密码。</string>
+    <string name="accessibility_service_description">Karma 完全在本机检查屏幕内容，关闭显示非法图片或被禁止内容的应用。因非法图片而关闭应用时，该画面会加密保存在本机，只有管理员可以导出；截图不会被上传。关闭此服务需要管理员密码。</string>
 
     <string name="channel_status">保护状态</string>
     <string name="channel_alerts">保护警报</string>
@@ -142,9 +142,22 @@
     <string name="reason_blocked_website">此网站已被禁止</string>
     <string name="reason_title_keyword">页面标题命中禁止关键词</string>
     <string name="reason_secure_window">无法检查浏览器隐私窗口</string>
-    <string name="reason_image">检测到露骨图片</string>
+    <string name="reason_image">检测到非法图片</string>
     <string name="reason_ocr_warning">检测到敏感文字</string>
     <string name="reason_source_uncertain">无法检查来源</string>
+    <string name="evidence_title">检测图片</string>
+    <string name="evidence_explanation">因非法图片而关闭应用时，Karma 把当时的画面加密保存在本机的应用私有目录中（最多 500 张、200 MB，超出时先删除最早的）。只有管理员再次输入密码后才能导出；导出为 ZIP 压缩包，其中是可直接查看的 JPEG 图片和一份 index.csv（时间、应用、原因、风险分）。</string>
+    <string name="evidence_save">保存检测到的图片</string>
+    <string name="evidence_summary">已保存 %1$d 张，共 %2$s</string>
+    <string name="evidence_export">导出为压缩包</string>
+    <string name="evidence_export_warning">压缩包中的图片没有加密，任何能打开该文件的人都能看到。请保存到只有你能访问的位置，用完后删除。</string>
+    <string name="evidence_exported">已导出 %1$d 张图片</string>
+    <string name="evidence_exported_with_unreadable">已导出 %1$d 张图片，%2$d 张无法读取，已跳过</string>
+    <string name="evidence_export_failed">无法写入压缩包</string>
+    <string name="evidence_export_expired">导出未及时完成，请重新输入密码后再导出。</string>
+    <string name="evidence_delete_all">全部删除</string>
+    <string name="evidence_delete_confirm">删除已保存的全部 %1$d 张图片？此操作无法撤销。</string>
+    <string name="evidence_deleted">已删除 %1$d 张图片</string>
     <string name="updates_title">更新</string>
     <string name="update_installed_version">已安装版本：%1$s</string>
     <string name="update_never_checked">尚未检查。</string>

@@ -74,6 +74,8 @@ private fun KarmaRoot(resumes: Int) {
         return
     }
     var tab by remember { mutableIntStateOf(0) }
+    // Kept here because the file picker locks, and so removes, the administrator screen.
+    val exportEvidence = rememberEvidenceExportLauncher(core)
     val session by AdminSessionHolder.session.collectAsState()
     TabRow(selectedTabIndex = tab) {
         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_status)) })
@@ -91,7 +93,7 @@ private fun KarmaRoot(resumes: Int) {
                     }
                 }
             } else {
-                AdminScreen(core, token) { AdminSessionHolder.clear() }
+                AdminScreen(core, token, onExportEvidence = exportEvidence) { AdminSessionHolder.clear() }
             }
         }
     }

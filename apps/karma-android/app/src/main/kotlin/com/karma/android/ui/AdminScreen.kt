@@ -53,7 +53,7 @@ import uniffi.karma_mobile_ffi.KarmaCore
 
 /** Administrator area. Every change is authorized by the session token in the Rust core. */
 @Composable
-fun AdminScreen(core: KarmaCore, token: String, onLocked: () -> Unit) {
+fun AdminScreen(core: KarmaCore, token: String, onExportEvidence: () -> Unit, onLocked: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
@@ -145,6 +145,9 @@ fun AdminScreen(core: KarmaCore, token: String, onLocked: () -> Unit) {
             onAdd = { save { setSiteRule(allowedSite, block = false) }; allowedSite = "" },
             onRemove = { host -> save { removeSiteRule(host) } },
         )
+
+        SectionTitle(stringResource(R.string.evidence_title))
+        EvidenceSection(core, onAuthorize = ::authorize, onExport = onExportEvidence)
 
         SectionTitle(stringResource(R.string.admin_audit))
         AuditList(core)

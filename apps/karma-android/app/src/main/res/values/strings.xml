@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Karma</string>
     <string name="accessibility_service_label">Karma Protection</string>
-    <string name="accessibility_service_description">Karma checks what is on screen, entirely on this phone, and closes apps that show explicit images or blocked content. Screenshots are never saved or uploaded. Turning this off requires the administrator password.</string>
+    <string name="accessibility_service_description">Karma checks what is on screen, entirely on this phone, and closes apps that show prohibited images or blocked content. When an app is closed for a prohibited image, that screen is saved encrypted on this phone and only the administrator can export it; screenshots are never uploaded. Turning this off requires the administrator password.</string>
 
     <string name="channel_status">Protection status</string>
     <string name="channel_alerts">Protection alerts</string>
@@ -143,9 +143,22 @@
     <string name="reason_blocked_website">This website is blocked</string>
     <string name="reason_title_keyword">The page title matched a blocked keyword</string>
     <string name="reason_secure_window">A private browser window cannot be checked</string>
-    <string name="reason_image">Explicit image detected</string>
+    <string name="reason_image">Prohibited image detected</string>
     <string name="reason_ocr_warning">Sensitive text detected</string>
     <string name="reason_source_uncertain">The source could not be checked</string>
+    <string name="evidence_title">Detected images</string>
+    <string name="evidence_explanation">When an app is closed for a prohibited image, Karma saves that screen encrypted in its private storage on this phone (at most 500 images and 200 MB; the oldest are deleted first). Only the administrator can export them, after entering the password again; the export is a ZIP file with viewable JPEG images and an index.csv (time, app, reason, risk).</string>
+    <string name="evidence_save">Save detected images</string>
+    <string name="evidence_summary">%1$d saved, %2$s</string>
+    <string name="evidence_export">Export as ZIP</string>
+    <string name="evidence_export_warning">The images in the ZIP file are not encrypted; anyone who can open the file can see them. Save it where only you can reach it, and delete it when you are done.</string>
+    <string name="evidence_exported">Images exported: %1$d</string>
+    <string name="evidence_exported_with_unreadable">Images exported: %1$d; unreadable and skipped: %2$d</string>
+    <string name="evidence_export_failed">The ZIP file could not be written</string>
+    <string name="evidence_export_expired">The export was not completed in time. Enter the password again to export.</string>
+    <string name="evidence_delete_all">Delete all</string>
+    <string name="evidence_delete_confirm">Delete all saved images (%1$d)? This cannot be undone.</string>
+    <string name="evidence_deleted">Images deleted: %1$d</string>
     <string name="updates_title">Updates</string>
     <string name="update_installed_version">Installed version: %1$s</string>
     <string name="update_never_checked">Not checked yet.</string>

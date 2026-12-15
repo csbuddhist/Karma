@@ -13,6 +13,8 @@ import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import com.karma.android.AppLanguage
 import com.karma.android.R
+import com.karma.android.evidence.EvidenceFormat
+import com.karma.android.evidence.EvidenceStore
 import com.karma.android.guard.DeviceOwnerPolicies
 import com.karma.android.guard.GuardState
 import com.karma.android.guard.SettingsWatchdog
@@ -30,6 +32,7 @@ import uniffi.karma_mobile_ffi.ForegroundContext
 import uniffi.karma_mobile_ffi.KarmaCore
 import uniffi.karma_mobile_ffi.MobileAction
 import uniffi.karma_mobile_ffi.MobileDecision
+import uniffi.karma_mobile_ffi.MobileReason
 import uniffi.karma_mobile_ffi.PackageClass
 
 /**
@@ -37,8 +40,9 @@ import uniffi.karma_mobile_ffi.PackageClass
  * screenshots at the pace [FramePacer] allows, scores them on a worker thread, asks the
  * Rust core for a decision and enforces it.
  *
- * Pixels never leave this class: each screenshot is copied once into a reused buffer,
- * reduced to the model tensor, and the buffers are cleared. Nothing is written to disk.
+ * Pixels never leave the device: each screenshot is copied once into a reused buffer,
+ * reduced to the model tensor, and the buffers are cleared. Only a frame that closes an
+ * app for an image reason is written to disk, sealed, by [EvidenceStore].
  */
 class KarmaAccessibilityService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
@@ -219,20 +223,50 @@ class KarmaAccessibilityService : AccessibilityService() {
         }
         blackedOutFrames = 0
         val model = classifier!!
-        val scores = try {
-            model.classifyWithFocus(pixels, width, height)
+        try {
+            val scores = model.classifyWithFocus(pixels, width, height)
+            val moving = model.moving
+            main.post { if (packageName == foregroundPackage) pacer.onMotion(moving, SystemClock.elapsedRealtime()) }
+            val context = currentContext(packageName, packageClass, secure = false)
+            val decision = core.observeFocusedFrame(scores.whole, scores.focus, context)
+            MonitorStatus.update { it.copy(framesScored = it.framesScored + 1) }
+            enforce(packageName, decision)
+            // After enforce() has queued the closure, so saving never delays it.
+            if (isEvidence(decision)) saveEvidence(packageName, decision, width, height, context.capturedAtMs)
         } finally {
             pixels.fill(0)
         }
-        val moving = model.moving
-        main.post { if (packageName == foregroundPackage) pacer.onMotion(moving, SystemClock.elapsedRealtime()) }
-        val decision = core.observeFocusedFrame(
-            scores.whole,
-            scores.focus,
-            currentContext(packageName, packageClass, secure = false),
-        )
-        MonitorStatus.update { it.copy(framesScored = it.framesScored + 1) }
-        enforce(packageName, decision)
+    }
+
+    /** A new closure for an image reason; repeats during the cooldown are not saved again. */
+    private fun isEvidence(decision: MobileDecision): Boolean =
+        !decision.fromCooldown &&
+            (decision.action == MobileAction.CLOSE_GRACEFULLY || decision.action == MobileAction.TERMINATE) &&
+            decision.reason in EVIDENCE_REASONS
+
+    /** Runs on the worker thread while [pixels] still holds the frame. */
+    private fun saveEvidence(packageName: String, decision: MobileDecision, width: Int, height: Int, capturedAtMs: Long) {
+        if (!EvidenceStore.isEnabled(this)) return
+        val outcome = try {
+            EvidenceStore.save(
+                this,
+                pixels,
+                width,
+                height,
+                EvidenceFormat.Metadata(capturedAtMs, packageName, decision.reason.name, decision.imageScoreMillis?.toInt()),
+            )
+            "saved"
+        } catch (error: Exception) {
+            "failed"
+        } catch (error: OutOfMemoryError) {
+            // Monitoring matters more than the saved image.
+            "failed"
+        }
+        runCatching {
+            core.recordAudit(
+                AuditEventRecord(System.currentTimeMillis(), "evidence", outcome, packageName, decision.action, decision.reason),
+            )
+        }
     }
 
     /**
@@ -349,5 +383,6 @@ class KarmaAccessibilityService : AccessibilityService() {
         const val SECURE_FRAMES_WITHOUT_CONFIRMATION = 3
         /** How often the foreground app is re-evaluated against time rules. */
         const val CONTEXT_RECHECK_MS = 15_000L
+        val EVIDENCE_REASONS = setOf(MobileReason.IMAGE_IMMEDIATE, MobileReason.IMAGE_REPEATED, MobileReason.OCR_IMAGE_COMBINED)
     }
 }
