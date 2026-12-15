@@ -1,10 +1,208 @@
+diff --git a/action.yml b/action.yml
+index f019876..4d8e7cd 100644
+--- a/action.yml
++++ b/action.yml
+@@ -48,7 +48,6 @@ runs:
+         github_repo: ${{ inputs.github_repo }}
+         gitee_upload_retry_times: ${{ inputs.gitee_upload_retry_times }}
+       run: |
+-        python -m pip install --upgrade pip
+         pip install -r "${{ github.action_path }}/requirements.txt"
+         python "${{ github.action_path }}/sync_releases.py"
+ 
+diff --git a/gitee_release.py b/gitee_release.py
+index 0ccacc2..c2a2e24 100644
+--- a/gitee_release.py
++++ b/gitee_release.py
+@@ -6,6 +6,7 @@ Gitee API 客户端模块
+ """
+ 
+ import os
++from contextlib import ExitStack
+ import time
+ import logging
+ from functools import wraps
+@@ -23,6 +24,10 @@ except:
+     retry_times = 0
+ 
+ 
++class PermanentApiError(RuntimeError):
++    """The API refused the request itself, so sending the same request again cannot help."""
++
++
+ def retry_decorator(max_retries, include_exceptions=None, exclude_exceptions=None, sleep_interval=1):
+     """
+     重试装饰器工厂函数
+@@ -39,7 +44,7 @@ def retry_decorator(max_retries, include_exceptions=None, exclude_exceptions=Non
+     if include_exceptions is None:
+         include_exceptions = [Exception]
+     if exclude_exceptions is None:
+-        exclude_exceptions = [ValueError]
++        exclude_exceptions = [ValueError, PermanentApiError]
+ 
+     def retry_decorator_inner(func):
+         """
+@@ -141,7 +146,7 @@ class Gitee:
+         self.owner = owner
+         self.token = token
+ 
+-    def create_release(self, repo, tag_name, name, body='-', target_commitish='master'):
++    def create_release(self, repo, tag_name, name, body='-', target_commitish='master', prerelease=False):
+         """
+         在 Gitee 仓库中创建一个新的 Release
+         
+@@ -164,14 +169,12 @@ class Gitee:
+             'name': name,
+             'body': body,
+             'target_commitish': target_commitish,
++            'prerelease': str(prerelease).lower(),
+         }
+-        response = requests.post(url, data=data)
+-        response_data = response.json()
+-        
+-        # 检查响应状态码是否表示成功（HTTP 2xx）
+-        if response.status_code < 200 or response.status_code > 300:
+-            error_message = response_data["message"] if "message" in response_data else f"响应状态码: {response.status_code}"
+-            return False, error_message
++        try:
++            response_data = request_json('post', url, data=data)
++        except RuntimeError as error:
++            return False, str(error)
+ 
+         # 检查响应中是否包含 ID 字段
+         if "id" in response_data:
+@@ -196,61 +199,67 @@ class Gitee:
+                    - success (bool): 是否成功
+                    - result (str): 成功时为文件下载链接，失败时为错误信息
+         """
+-        # 处理多个文件的情况
+-        if files:
++        with ExitStack() as stack:
++            paths = files or [file_path]
++            if not paths or not all(path and os.path.isfile(path) for path in paths):
++                raise ValueError('Upload file does not exist')
+             fields = [('access_token', self.token)]
+-            for file_path_item in files:
+-                file_path_item = file_path_item.strip()
+-                if not os.path.isfile(file_path_item):
+-                    raise ValueError('文件不存在: ' + file_path_item)
+-                file_field = ('file', (os.path.basename(file_path_item),
+-                                       open(file_path_item, 'rb'), 'application/octet-stream'))
+-                fields.append(file_field)
+-        # 处理单个文件的情况
+-        elif file_name and file_path:
+-            file_size = os.path.getsize(file_path)
+-            fields = {
+-                'access_token': self.token,
+-                'file': (file_name, open(file_path, 'rb'), 'application/octet-stream'),
+-            }
+-        # 参数校验失败
+-        else:
+-            raise ValueError('必须提供 files 或同时提供 file_name 和 file_path 参数')
+-            
+-        multipart_encoder = MultipartEncoder(fields=fields)
+-        url = f"https://gitee.com/api/v5/repos/{self.owner}/{repo}/releases/{release_id}/attach_files"
+-        
+-        # 创建带进度条的上传包装器
+-        with logging_redirect_tqdm():
+-            with tqdm(total=multipart_encoder.len, unit='B', unit_scale=True, desc=f"上传 {file_name}") as pbar:
+-                class ProgressAdapter:
+-                    def __init__(self, encoder, progress_bar):
+-                        self.encoder = encoder
+-                        self.progress_bar = progress_bar
+-                        self.monitor = MultipartEncoderMonitor(encoder, self.update_progress)
+-                    
+-                    def update_progress(self, monitor):
+-                        progress = monitor.bytes_read
+-                        self.progress_bar.update(progress - self.progress_bar.n)
+-                    
+-                    def __getattr__(self, item):
+-                        return getattr(self.monitor, item)
+-                
+-                progress_monitor = ProgressAdapter(multipart_encoder, pbar)
+-                response = requests.post(url, data=progress_monitor,
+-                                         headers={'Content-Type': multipart_encoder.content_type})
+-        response_data = response.json()
+-        
+-        # 检查响应状态码是否表示成功（HTTP 2xx）
+-        if response.status_code < 200 or response.status_code > 300:
+-            error_message = response_data["message"] if "message" in response_data else f"响应状态码: {response.status_code}"
+-            return False, error_message
++            for path in paths:
++                handle = stack.enter_context(open(path, 'rb'))
++                name = file_name if len(paths) == 1 and file_name else os.path.basename(path)
++                fields.append(('file', (name, handle, 'application/octet-stream')))
++            encoder = MultipartEncoder(fields=fields)
++            logging.info('Uploading %r (%s multipart bytes)', file_name, encoder.len)
++            next_report = [16 * 1024 * 1024]
++            def report_progress(monitor):
++                if monitor.bytes_read >= next_report[0]:
++                    logging.info('Uploaded %s of %s multipart bytes for %r', monitor.bytes_read, monitor.len, file_name)
++                    next_report[0] += 16 * 1024 * 1024
++            monitor = MultipartEncoderMonitor(encoder, report_progress)
++            url = f'https://gitee.com/api/v5/repos/{self.owner}/{repo}/releases/{release_id}/attach_files'
++            result = request_json('post', url, data=monitor, headers={'Content-Type': encoder.content_type}, timeout=(15, 900))
++            if not isinstance(result, dict) or not result.get('browser_download_url'):
++                raise RuntimeError('Gitee upload response has no download URL')
++            logging.info('Upload complete: %r', file_name)
++            return True, result['browser_download_url']
+ 
+-        # 检查响应中是否包含下载链接
+-        if "browser_download_url" in response_data:
+-            return True, response_data["browser_download_url"]
+-        else:
+-            return False, "响应中未包含 'browser_download_url' 字段"
++
++
++def request_json(method, url, **kwargs):
++    """Keep TLS checks enabled and never log credential-bearing URLs or bodies."""
++    kwargs.setdefault('timeout', (15, 120))
++    kwargs['verify'] = True
++    kwargs['allow_redirects'] = False
++    try:
++        response = getattr(requests, method)(url, **kwargs)
++        if not 200 <= response.status_code < 300:
++            permanent = 400 <= response.status_code < 500 and response.status_code not in (408, 429)
++            error = PermanentApiError if permanent else RuntimeError
++            raise error(f'API request failed (HTTP {response.status_code}): {error_detail(response)}')
++        if response.status_code == 204:
++            return None
++        return response.json()
++    except requests.RequestException:
++        raise RuntimeError('API network request failed; retry the workflow') from None
++    except ValueError:
++        raise RuntimeError('API returned invalid JSON') from None
++
++
++def error_detail(response):
++    """The API's own short error message, with every configured token removed."""
++    try:
++        payload = response.json()
++    except ValueError:
++        return 'no JSON error message'
++    message = payload.get('message') or payload.get('error') if isinstance(payload, dict) else None
++    if not message:
++        return 'no error message'
++    text = ' '.join(str(message).split())
++    for name in ('gitee_token', 'GITEE_TOKEN', 'GITHUB_TOKEN'):
++        secret = os.environ.get(name)
++        if secret:
++            text = text.replace(secret, '***')
++    return text[:300]
+ 
+ 
+ def get_environment_variable(key, default_value=None):
+diff --git a/sync_releases.py b/sync_releases.py
+index 1fd5def..8e68616 100644
 --- a/sync_releases.py
 +++ b/sync_releases.py
-@@ -1,13 +1,15 @@
+@@ -1,26 +1,31 @@
  import glob
  import os
 -import ssl
++import re
 +import tempfile
++import time
 +from pathlib import Path
 +from urllib.parse import quote
  import logging
@@ -18,9 +216,13 @@
  
  
  # GitHub Releases API 基础 URL
-@@ -15,12 +17,9 @@
+ GITHUB_RELEASES_API_BASE_URL = "https://api.github.com/repos"
  # Gitee Releases API 基础 URL
  GITEE_RELEASES_API_BASE_URL = "https://gitee.com/api/v5/repos"
++# Gitee allows about 1 GB of attachments per repository, so only the newest releases of
++# each series (Windows `v*`, Android `android-v*`) keep theirs; GitHub keeps every version.
++KEPT_RELEASES_PER_SERIES = 2
++TAG_POLL_SECONDS = 60
  
 -# 禁用 SSL 警告和验证
 -requests.packages.urllib3.disable_warnings()
@@ -32,7 +234,7 @@
  # 从环境变量获取 Gitee 访问令牌
  gitee_access_token = get_environment_variable('gitee_token')
  
-@@ -30,105 +29,31 @@
+@@ -30,105 +35,31 @@ logger = logging.getLogger(__name__)
  
  
  def fetch_github_releases(owner, repository):
@@ -154,7 +356,7 @@
  
  
  def upload_release_assets(asset_files, gitee_client, gitee_repository, gitee_release_id):
-@@ -171,25 +96,25 @@
+@@ -171,25 +102,25 @@ def upload_release_assets(asset_files, gitee_client, gitee_repository, gitee_rel
              if file_path in uploaded_file_paths or os.path.isdir(file_path):
                  continue
          
@@ -195,7 +397,7 @@
      """
      在 Gitee 上创建新的 Release
      
-@@ -211,7 +136,7 @@
+@@ -211,7 +142,7 @@ def create_gitee_release(gitee_owner, gitee_token, gitee_repository,
          tag_name=release_tag_name, 
          name=release_name,
          body=release_body, 
@@ -204,7 +406,7 @@
      )
      
      if success:
-@@ -219,62 +144,36 @@
+@@ -219,62 +150,36 @@ def create_gitee_release(gitee_owner, gitee_token, gitee_repository,
          set_action_output("release-id", release_id)
          return release_id
      else:
@@ -293,7 +495,7 @@
  
  
  def sync_github_releases_to_gitee():
-@@ -308,11 +207,16 @@
+@@ -308,11 +213,13 @@ def sync_github_releases_to_gitee():
          tqdm.write(f'gitee_repo : {gitee_repo}')
          tqdm.write(f'github_owner : {github_owner}')
          tqdm.write(f'github_repo : {github_repo}')
@@ -304,14 +506,11 @@
      github_releases, github_request_url = fetch_github_releases(github_owner, github_repo)
 +    github_releases = [release for release in github_releases if not release.get('draft', False)]
 +    if github_releases:
-+        tags_url = f'{GITEE_RELEASES_API_BASE_URL}/{gitee_owner}/{gitee_repo}/tags'
-+        mirrored_tags = {tag['name'] for tag in fetch_pages(tags_url, gitee=True)}
-+        if any(release['tag_name'] not in mirrored_tags for release in github_releases):
-+            raise RuntimeError('Gitee tags are not fully mirrored yet; retry after repository synchronization')
++        wait_for_mirrored_tags(gitee_owner, gitee_repo, {release['tag_name'] for release in github_releases})
      
      tqdm.write(f"获取到 {len(github_releases)} 个 GitHub Release 和 {len(gitee_releases)} 个 Gitee Release")
      
-@@ -339,7 +243,10 @@
+@@ -339,7 +246,10 @@ def sync_github_releases_to_gitee():
                  
              # 如果 Gitee 上已存在相同标签的 Release，则跳过创建
              if release_tag_name in gitee_releases:
@@ -323,7 +522,7 @@
                  continue
                  
              tqdm.write(f'成功获取 GitHub Release URL {github_release_url} , 标签为 {github_release_info["tag_name"]}')
-@@ -360,10 +267,11 @@
+@@ -360,10 +270,13 @@ def sync_github_releases_to_gitee():
                  gitee_owner, gitee_token, gitee_repo, release_tag_name,
                  github_release['name'],
                  release_body,
@@ -331,13 +530,16 @@
 +                github_release['target_commitish'],
 +                prerelease=github_release.get('prerelease', False))
                  
-     # 第二步：按照时间倒序（从新到旧）上传附件
+-    # 第二步：按照时间倒序（从新到旧）上传附件
 -    github_releases_reverse_sorted = sorted(github_releases, key=lambda x: x.get('created_at', x.get('published_at', '')), reverse=True)
-+    github_releases_reverse_sorted = sorted(github_releases, key=lambda x: x.get('published_at') or x.get('created_at') or '', reverse=True)[:1]
++    # 第二步：先清理旧版本附件腾出空间，再上传各系列最新版本的附件
++    github_releases_reverse_sorted = releases_to_keep(github_releases)
++    prune_old_assets(gitee_client, gitee_repo, github_releases, gitee_releases,
++                     {release['tag_name'] for release in github_releases_reverse_sorted})
      
      with logging_redirect_tqdm():
          for github_release in tqdm(github_releases_reverse_sorted, desc="上传附件", unit="release"):
-@@ -384,8 +292,7 @@
+@@ -384,8 +297,7 @@ def sync_github_releases_to_gitee():
                  if release_tag_name in updated_gitee_releases:
                      gitee_release_info = updated_gitee_releases[release_tag_name]
                  else:
@@ -347,11 +549,53 @@
              else:
                  gitee_release_info = gitee_releases[release_tag_name]
                  
-@@ -396,50 +303,51 @@
+@@ -396,50 +308,102 @@ def sync_github_releases_to_gitee():
  
  
  def sync_release_assets_only(gitee_client, github_release_assets, release_tag_name, gitee_release_info, gitee_repo):
--    """
++    existing = fetch_gitee_release_assets(gitee_client.owner, gitee_repo, gitee_release_info['id'])
++    for filename, asset in github_release_assets.items():
++        if filename in existing:
++            continue
++        url = asset.get('browser_download_url')
++        if not url:
++            raise RuntimeError('GitHub asset has no download URL')
++        # One temporary directory per asset bounds disk usage during history backfills.
++        with tempfile.TemporaryDirectory(prefix='release-sync-') as directory:
++            downloaded = download_file_from_url(url, directory, filename)
++            if Path(downloaded).stat().st_size != asset['size']:
++                raise RuntimeError('Downloaded asset size does not match GitHub metadata')
++            results = upload_release_assets([downloaded], gitee_client, gitee_repo, gitee_release_info['id'])
++            set_action_output('download-url', results)
++
++
++
++def wait_for_mirrored_tags(owner, repository, tags):
++    """Repository mirroring lags a new release by minutes; waits up to GITEE_TAG_WAIT_SECONDS."""
++    url = f'{GITEE_RELEASES_API_BASE_URL}/{owner}/{repository}/tags'
++    deadline = time.monotonic() + int(os.environ.get('GITEE_TAG_WAIT_SECONDS') or 0)
++    while True:
++        missing = tags - {tag['name'] for tag in fetch_pages(url, gitee=True)}
++        if not missing:
++            return
++        if time.monotonic() >= deadline:
++            raise RuntimeError('Gitee tags are not fully mirrored yet; retry after repository synchronization')
++        logger.info('Waiting for %s tag(s) to be mirrored to Gitee', len(missing))
++        time.sleep(TAG_POLL_SECONDS)
++
++
++def releases_to_keep(releases):
++    """The newest releases of each series, every series' latest before any older one."""
++    series = {}
++    for release in sorted(releases, key=lambda x: x.get('published_at') or x.get('created_at') or '', reverse=True):
++        if 'tag_name' in release:
++            series.setdefault(re.sub(r'\d.*$', '', release['tag_name']), []).append(release)
++    return [items[rank] for rank in range(KEPT_RELEASES_PER_SERIES)
++            for items in series.values() if rank < len(items)]
++
++
++def prune_old_assets(gitee_client, gitee_repo, github_releases, gitee_releases, kept_tags):
+     """
 -    同步 Release 的附件文件
 -    
 -    Args:
@@ -360,7 +604,9 @@
 -        release_tag_name (str): Release 标签名
 -        gitee_release_info (dict): Gitee Release 信息
 -        gitee_repo (str): Gitee 仓库名称
--    """
++    Deletes attachments of older releases from Gitee. Only files that GitHub still offers
++    with the same name and size are deleted, so every one of them stays available.
+     """
 -    # 构建 Gitee Release 附件字典
 -    gitee_release_assets = {
 -        asset['name']: asset for asset in gitee_release_info['assets']
@@ -381,7 +627,20 @@
 -            
 -            # 跳过没有下载链接的附件
 -            if download_url is None:
--                continue
++    freed = 0
++    for release in github_releases:
++        tag = release.get('tag_name')
++        if tag in kept_tags or tag not in gitee_releases:
++            continue
++        listed = gitee_releases[tag].get('assets')
++        if listed is not None and not any('/releases/download/' in (a.get('browser_download_url') or '') for a in listed):
++            continue  # Only Gitee's generated source archives, so nothing to look up.
++        originals = {asset['name']: asset['size'] for asset in release.get('assets', [])}
++        release_id = gitee_releases[tag]['id']
++        for name, attachment in fetch_gitee_release_assets(gitee_client.owner, gitee_repo, release_id).items():
++            if originals.get(name) != attachment.get('size'):
++                logger.warning('Keeping %r of %s: GitHub has no identical file', name, tag)
+                 continue
 -                
 -            # 从 GitHub 下载附件
 -            downloaded_file_path = download_file_from_url(
@@ -395,21 +654,12 @@
 -            upload_result = upload_release_assets(
 -                [downloaded_file_path], gitee_client, gitee_repo, gitee_release_info['id'])
 -            set_action_output("download-url", upload_result)
-+    existing = fetch_gitee_release_assets(gitee_client.owner, gitee_repo, gitee_release_info['id'])
-+    for filename, asset in github_release_assets.items():
-+        if filename in existing:
-+            continue
-+        url = asset.get('browser_download_url')
-+        if not url:
-+            raise RuntimeError('GitHub asset has no download URL')
-+        # One temporary directory per asset bounds disk usage during history backfills.
-+        with tempfile.TemporaryDirectory(prefix='release-sync-') as directory:
-+            downloaded = download_file_from_url(url, directory, filename)
-+            if Path(downloaded).stat().st_size != asset['size']:
-+                raise RuntimeError('Downloaded asset size does not match GitHub metadata')
-+            results = upload_release_assets([downloaded], gitee_client, gitee_repo, gitee_release_info['id'])
-+            set_action_output('download-url', results)
-+
++            url = (f'{GITEE_RELEASES_API_BASE_URL}/{gitee_client.owner}/{gitee_repo}/releases/{release_id}'
++                   f"/attach_files/{attachment['id']}")
++            request_json('delete', url, params={'access_token': gitee_client.token})
++            freed += attachment['size']
++            logger.info('Deleted old attachment %r of %s', name, tag)
++    logger.info('Freed %.1f MB of Gitee attachments', freed / 2 ** 20)
 +
 +
 +def github_headers():
@@ -443,153 +693,3 @@
  
  
  if __name__ == '__main__':
---- a/gitee_release.py
-+++ b/gitee_release.py
-@@ -6,6 +6,7 @@
- """
- 
- import os
-+from contextlib import ExitStack
- import time
- import logging
- from functools import wraps
-@@ -141,7 +142,7 @@
-         self.owner = owner
-         self.token = token
- 
--    def create_release(self, repo, tag_name, name, body='-', target_commitish='master'):
-+    def create_release(self, repo, tag_name, name, body='-', target_commitish='master', prerelease=False):
-         """
-         在 Gitee 仓库中创建一个新的 Release
-         
-@@ -164,14 +165,12 @@
-             'name': name,
-             'body': body,
-             'target_commitish': target_commitish,
-+            'prerelease': str(prerelease).lower(),
-         }
--        response = requests.post(url, data=data)
--        response_data = response.json()
--        
--        # 检查响应状态码是否表示成功（HTTP 2xx）
--        if response.status_code < 200 or response.status_code > 300:
--            error_message = response_data["message"] if "message" in response_data else f"响应状态码: {response.status_code}"
--            return False, error_message
-+        try:
-+            response_data = request_json('post', url, data=data)
-+        except RuntimeError as error:
-+            return False, str(error)
- 
-         # 检查响应中是否包含 ID 字段
-         if "id" in response_data:
-@@ -196,61 +195,46 @@
-                    - success (bool): 是否成功
-                    - result (str): 成功时为文件下载链接，失败时为错误信息
-         """
--        # 处理多个文件的情况
--        if files:
-+        with ExitStack() as stack:
-+            paths = files or [file_path]
-+            if not paths or not all(path and os.path.isfile(path) for path in paths):
-+                raise ValueError('Upload file does not exist')
-             fields = [('access_token', self.token)]
--            for file_path_item in files:
--                file_path_item = file_path_item.strip()
--                if not os.path.isfile(file_path_item):
--                    raise ValueError('文件不存在: ' + file_path_item)
--                file_field = ('file', (os.path.basename(file_path_item),
--                                       open(file_path_item, 'rb'), 'application/octet-stream'))
--                fields.append(file_field)
--        # 处理单个文件的情况
--        elif file_name and file_path:
--            file_size = os.path.getsize(file_path)
--            fields = {
--                'access_token': self.token,
--                'file': (file_name, open(file_path, 'rb'), 'application/octet-stream'),
--            }
--        # 参数校验失败
--        else:
--            raise ValueError('必须提供 files 或同时提供 file_name 和 file_path 参数')
--            
--        multipart_encoder = MultipartEncoder(fields=fields)
--        url = f"https://gitee.com/api/v5/repos/{self.owner}/{repo}/releases/{release_id}/attach_files"
--        
--        # 创建带进度条的上传包装器
--        with logging_redirect_tqdm():
--            with tqdm(total=multipart_encoder.len, unit='B', unit_scale=True, desc=f"上传 {file_name}") as pbar:
--                class ProgressAdapter:
--                    def __init__(self, encoder, progress_bar):
--                        self.encoder = encoder
--                        self.progress_bar = progress_bar
--                        self.monitor = MultipartEncoderMonitor(encoder, self.update_progress)
--                    
--                    def update_progress(self, monitor):
--                        progress = monitor.bytes_read
--                        self.progress_bar.update(progress - self.progress_bar.n)
--                    
--                    def __getattr__(self, item):
--                        return getattr(self.monitor, item)
--                
--                progress_monitor = ProgressAdapter(multipart_encoder, pbar)
--                response = requests.post(url, data=progress_monitor,
--                                         headers={'Content-Type': multipart_encoder.content_type})
--        response_data = response.json()
--        
--        # 检查响应状态码是否表示成功（HTTP 2xx）
--        if response.status_code < 200 or response.status_code > 300:
--            error_message = response_data["message"] if "message" in response_data else f"响应状态码: {response.status_code}"
--            return False, error_message
--
--        # 检查响应中是否包含下载链接
--        if "browser_download_url" in response_data:
--            return True, response_data["browser_download_url"]
--        else:
--            return False, "响应中未包含 'browser_download_url' 字段"
-+            for path in paths:
-+                handle = stack.enter_context(open(path, 'rb'))
-+                name = file_name if len(paths) == 1 and file_name else os.path.basename(path)
-+                fields.append(('file', (name, handle, 'application/octet-stream')))
-+            encoder = MultipartEncoder(fields=fields)
-+            logging.info('Uploading %r (%s multipart bytes)', file_name, encoder.len)
-+            next_report = [16 * 1024 * 1024]
-+            def report_progress(monitor):
-+                if monitor.bytes_read >= next_report[0]:
-+                    logging.info('Uploaded %s of %s multipart bytes for %r', monitor.bytes_read, monitor.len, file_name)
-+                    next_report[0] += 16 * 1024 * 1024
-+            monitor = MultipartEncoderMonitor(encoder, report_progress)
-+            url = f'https://gitee.com/api/v5/repos/{self.owner}/{repo}/releases/{release_id}/attach_files'
-+            result = request_json('post', url, data=monitor, headers={'Content-Type': encoder.content_type}, timeout=(15, 900))
-+            if not isinstance(result, dict) or not result.get('browser_download_url'):
-+                raise RuntimeError('Gitee upload response has no download URL')
-+            logging.info('Upload complete: %r', file_name)
-+            return True, result['browser_download_url']
-+
-+
-+
-+def request_json(method, url, **kwargs):
-+    """Keep TLS checks enabled and never log credential-bearing URLs or bodies."""
-+    kwargs.setdefault('timeout', (15, 120))
-+    kwargs['verify'] = True
-+    kwargs['allow_redirects'] = False
-+    try:
-+        response = getattr(requests, method)(url, **kwargs)
-+        if not 200 <= response.status_code < 300:
-+            raise RuntimeError(f'API request failed (HTTP {response.status_code}); check permissions, mirror state, or rate limits')
-+        return response.json()
-+    except requests.RequestException:
-+        raise RuntimeError('API network request failed; retry the workflow') from None
-+    except ValueError:
-+        raise RuntimeError('API returned invalid JSON') from None
- 
- 
- def get_environment_variable(key, default_value=None):
---- a/action.yml
-+++ b/action.yml
-@@ -48,7 +48,6 @@
-         github_repo: ${{ inputs.github_repo }}
-         gitee_upload_retry_times: ${{ inputs.gitee_upload_retry_times }}
-       run: |
--        python -m pip install --upgrade pip
-         pip install -r "${{ github.action_path }}/requirements.txt"
-         python "${{ github.action_path }}/sync_releases.py"
- 

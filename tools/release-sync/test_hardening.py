@@ -165,17 +165,53 @@ class HardeningTests(unittest.TestCase):
             sync.sync_github_releases_to_gitee()
         self.assertEqual(update.call_args.kwargs['data']['prerelease'], 'false')
 
-    def test_only_latest_published_release_uploads_assets(self):
-        releases = [
-            {'id': 1, 'tag_name': 'v1', 'published_at': '2026-10-24T00:00:00Z', 'created_at': '2026-10-25T00:00:00Z'},
-            {'id': 2, 'tag_name': 'v2', 'published_at': '2026-10-25T00:00:00Z', 'created_at': '2026-10-23T00:00:00Z'},
-        ]
-        current = {'v1': {'id': 11}, 'v2': {'id': 12}}
+    def run_sync(self, releases, current, attachments, delete_status=204):
+        """Runs a full sync over fakes; returns (tags uploaded, in order) and the DELETE mock."""
+        by_id = {r['id']: r for r in releases}
         def details(owner, repo, identifier):
-            return next(r for r in releases if r['id'] == identifier), {}, 'github'
-        with patch.dict(os.environ, self.values), patch.object(sync, 'fetch_github_releases', return_value=(releases, 'github')), patch.object(sync, 'fetch_gitee_releases', return_value=(current, 'gitee')), patch.object(sync, 'fetch_pages', return_value=[{'name': 'v1'}, {'name': 'v2'}]), patch.object(sync, 'fetch_github_release_details', side_effect=details), patch.object(sync, 'sync_release_assets_only') as upload:
+            return by_id[identifier], {}, 'github'
+        def gitee_assets(owner, repo, release_id):
+            return {a['name']: a for a in attachments.get(release_id, [])}
+        with patch.dict(os.environ, self.values), patch.object(sync, 'fetch_github_releases', return_value=(releases, 'github')), patch.object(sync, 'fetch_gitee_releases', return_value=(current, 'gitee')), patch.object(sync, 'fetch_pages', return_value=[{'name': r['tag_name']} for r in releases]), patch.object(sync, 'fetch_github_release_details', side_effect=details), patch.object(sync, 'fetch_gitee_release_assets', side_effect=gitee_assets), patch.object(sync, 'sync_release_assets_only') as upload, patch.object(client.requests, 'delete', return_value=response(None, delete_status)) as delete:
             sync.sync_github_releases_to_gitee()
-        self.assertEqual([call.args[2] for call in upload.call_args_list], ['v2'])
+        return [call.args[2] for call in upload.call_args_list], delete
+
+    @staticmethod
+    def release(identifier, tag, day, *assets):
+        return {'id': identifier, 'tag_name': tag, 'published_at': f'2026-10-{day:02}T00:00:00Z', 'created_at': '2026-10-01T00:00:00Z', 'assets': [{'name': n, 'size': s} for n, s in assets]}
+
+    def test_newest_two_releases_of_each_series_upload_latest_first(self):
+        releases = [self.release(1, 'v0.4.1', 1), self.release(2, 'v0.4.2', 2), self.release(3, 'v0.4.3', 5), self.release(4, 'android-v0.1.0', 3), self.release(5, 'android-v0.1.1', 4), self.release(6, 'android-v0.1.2', 6)]
+        uploaded, delete = self.run_sync(releases, {r['tag_name']: {'id': r['id']} for r in releases}, {})
+        self.assertEqual(uploaded, ['android-v0.1.2', 'v0.4.3', 'android-v0.1.1', 'v0.4.2'])
+        delete.assert_not_called()
+
+    def test_only_old_attachments_identical_on_github_are_deleted(self):
+        releases = [self.release(1, 'v1.0', 1, ('old.exe', 10), ('changed.exe', 10)), self.release(2, 'v1.1', 2, ('kept.exe', 10)), self.release(3, 'v1.2', 3, ('new.exe', 10))]
+        attachments = {
+            11: [{'id': 101, 'name': 'old.exe', 'size': 10}, {'id': 102, 'name': 'changed.exe', 'size': 11}, {'id': 103, 'name': 'only-on-gitee.exe', 'size': 10}],
+            12: [{'id': 104, 'name': 'kept.exe', 'size': 10}],
+        }
+        _, delete = self.run_sync(releases, {'v1.0': {'id': 11}, 'v1.1': {'id': 12}, 'v1.2': {'id': 13}}, attachments)
+        self.assertEqual([call.args[0] for call in delete.call_args_list], ['https://gitee.com/api/v5/repos/karmakarma/Karma/releases/11/attach_files/101'])
+
+    def test_failed_deletion_fails_the_run(self):
+        releases = [self.release(n, f'v1.{n}', n, ('a.exe', 1)) for n in (1, 2, 3)]
+        with self.assertRaises(RuntimeError):
+            self.run_sync(releases, {r['tag_name']: {'id': r['id']} for r in releases}, {1: [{'id': 9, 'name': 'a.exe', 'size': 1}]}, delete_status=403)
+
+    def test_refused_upload_is_not_retried_but_a_server_error_is(self):
+        for status, attempts in ((400, 1), (500, 3)):
+            func = Mock(side_effect=lambda: client.request_json('post', 'https://gitee.com/x'))
+            with patch.object(client.requests, 'post', return_value=response({'message': 'quota'}, status)) as post:
+                with self.assertRaisesRegex(RuntimeError, f'HTTP {status}.*quota'):
+                    client.retry_decorator(2, sleep_interval=0)(lambda: func())()
+            self.assertEqual(post.call_count, attempts)
+
+    def test_waits_for_a_tag_that_is_mirrored_late(self):
+        with patch.dict(os.environ, GITEE_TAG_WAIT_SECONDS='600'), patch.object(sync, 'fetch_pages', side_effect=[[], [{'name': 'v2'}]]), patch.object(sync.time, 'sleep') as sleep:
+            sync.wait_for_mirrored_tags('karmakarma', 'Karma', {'v2'})
+        sleep.assert_called_once()
 
 
 if __name__ == '__main__':

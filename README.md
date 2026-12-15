@@ -72,7 +72,7 @@ Android 版与桌面端共享同一套决策核心、识别模型和策略格式
 
 ### 升级
 
-- **自动更新**：默认开启（`updates.autoInstall`），服务定期检查 GitHub Releases 和 [Gitee 镜像](https://gitee.com/karmakarma/Karma/releases)，取两者中的最高版本，其中一处下载失败时改用另一处；也可在控制台中立即检查。
+- **自动更新**：默认开启（`updates.autoInstall`），服务定期检查 GitHub Releases 和 [Gitee 镜像](https://gitee.com/karmakarma/Karma/releases)，取两者中的最高版本，其中一处下载失败时改用另一处；也可在控制台中立即检查。Gitee 镜像只保留 Windows 和 Android 各自最近两个版本的安装包，更早的版本请从 GitHub 下载。
 - **手动升级**：已安装 v0.2.4 及以上版本时，直接运行新版安装器并输入管理员密码，即可原地升级。服务验签、复验文件哈希后带回滚地替换文件，保护服务全程保持注册。升级期间会关闭管理控制台，升级完成（或回滚）后服务会为当前登录用户自动重新打开控制台。
 - v0.2.3 及更早版本需先用密码授权卸载，再安装新版。
 
