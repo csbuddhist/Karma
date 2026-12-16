@@ -19,7 +19,7 @@
 
     <string name="setup_title">设置管理员密码</string>
     <string name="setup_explanation">修改设置、停止保护或卸载 Karma 都需要此密码。请至少使用 10 个字符，并不要让手机使用者知道。</string>
-    <string name="privacy_promise">所有检查都在本机完成。Karma 不上传屏幕内容、从不保存截图，日志只记录应用名、原因和时间。</string>
+    <string name="privacy_promise">所有检查都在本机完成。Karma 不上传屏幕内容；只有因非法图片而关闭应用时，才把当时的画面加密保存在本机，供管理员查看。日志只记录应用名、原因和时间。</string>
     <string name="new_password">新密码</string>
     <string name="confirm_password">确认密码</string>
     <string name="setup_submit">设置密码</string>

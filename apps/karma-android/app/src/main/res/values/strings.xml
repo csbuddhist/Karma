@@ -20,7 +20,7 @@
 
     <string name="setup_title">Set the administrator password</string>
     <string name="setup_explanation">This password is required to change settings, stop protection or uninstall Karma. Use at least 10 characters, and keep it away from the person using this phone.</string>
-    <string name="privacy_promise">All checks run on this phone. Karma does not upload screen content, never saves screenshots, and its log records only app names, reasons and times.</string>
+    <string name="privacy_promise">All checks run on this phone. Karma does not upload screen content. Only when an app is closed for a prohibited image is that screen saved, encrypted on this phone, for the administrator to review. The log records only app names, reasons and times.</string>
     <string name="new_password">New password</string>
     <string name="confirm_password">Confirm password</string>
     <string name="setup_submit">Set password</string>

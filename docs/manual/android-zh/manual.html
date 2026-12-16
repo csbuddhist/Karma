@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karma 安卓版使用说明书</title>
+<style>
+:root{--ink:#1b1d24;--soft:#5b6070;--line:#dcdfe8;--brand:#2a4175;--tint:#eef1f9;--warn:#fff6e5;--warnline:#e9a23b;--bg:#fff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei","Noto Sans SC",sans-serif}
+main{max-width:860px;margin:0 auto;padding:0 20px 64px}
+a{color:var(--brand)}
+header{background:var(--brand);color:#fff;padding:52px 20px 44px}
+header div{max-width:820px;margin:0 auto}
+header h1{margin:0 0 8px;font-size:34px;line-height:1.3}
+header p{margin:0;opacity:.88}
+h2{margin:56px 0 12px;padding-top:12px;font-size:25px;line-height:1.35;border-top:3px solid var(--brand);color:var(--brand)}
+h3{margin:30px 0 8px;font-size:18.5px;line-height:1.45}
+p{margin:8px 0}
+ol,ul{margin:8px 0;padding-left:1.5em}
+li{margin:5px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:28px;align-items:start;margin:14px 0 26px}
+.row h3:first-child,.row>div>h3:first-child{margin-top:0}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;align-items:start;margin:16px 0 26px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
+figcaption{margin-top:6px;color:var(--soft);font-size:13.5px;line-height:1.5;text-align:center}
+.note,.warn{margin:14px 0;padding:11px 16px;border-radius:8px;background:var(--tint)}
+.warn{background:var(--warn);border:1px solid var(--warnline)}
+.note p,.warn p{margin:3px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px;line-height:1.6}
+th,td{padding:8px 11px;border:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--tint);white-space:nowrap}
+code{font:13.5px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--tint);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:10px 0;padding:12px 14px;background:var(--tint);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre code{padding:0;background:none}
+nav{margin:30px 0 0}
+nav ol{columns:2;column-gap:36px;padding-left:1.6em}
+nav a{text-decoration:none}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);color:var(--soft);font-size:14px}
+@media(max-width:680px){
+  header{padding:36px 20px 30px}header h1{font-size:27px}
+  .row{grid-template-columns:1fr;gap:12px}.row figure{max-width:300px;width:100%;margin:0 auto}
+  .pics{grid-template-columns:1fr}.pics figure{max-width:300px;margin:0 auto}
+  nav ol{columns:1}table{font-size:14px}th{white-space:normal}
+}
+@page{size:A4;margin:16mm 15mm 17mm}
+@media print{
+  body{font-size:10.5pt;line-height:1.65}
+  header{padding:26px 24px;border-radius:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header h1{font-size:23pt}
+  main{max-width:none;padding:0}
+  h2{margin-top:24px;font-size:16.5pt;break-after:avoid}
+  h3{font-size:12.5pt;break-after:avoid}
+  .row{grid-template-columns:minmax(0,1fr) 56mm;gap:8mm;break-inside:avoid;margin:10px 0 16px}
+  .pics{grid-template-columns:repeat(3,56mm);gap:5mm;break-inside:avoid}
+  figure img{border-radius:8px}
+  figcaption{font-size:8.5pt}
+  table{font-size:9.5pt;break-inside:avoid}
+  main table code{white-space:nowrap}
+  h3{margin-top:18px}
+  nav{margin-top:18px}
+  ol{break-inside:avoid}
+  p:has(+ol){break-after:avoid}
+  footer{margin-top:20px;font-size:9pt}
+  tr,.note,.warn,figure,li,pre{break-inside:avoid}
+  p{orphans:3;widows:3}
+  .note,.warn,th,code,pre{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Karma 安卓版使用说明书</h1>
+<p>适用于 Android 版 v0.1.9（开发预览版）· Android 11 及以上 · 2026 年 12 月</p>
+</div></header>
+<main>
+
+<nav aria-label="目录">
+<ol>
+<li><a href="#about">Karma 能做什么</a></li>
+<li><a href="#install">下载和安装</a></li>
+<li><a href="#first">首次设置密码</a></li>
+<li><a href="#wizard">完成设置向导</a></li>
+<li><a href="#blocked">应用被关闭时会看到什么</a></li>
+<li><a href="#admin">进入管理员区域</a></li>
+<li><a href="#apps">设置应用规则和使用时段</a></li>
+<li><a href="#sites">设置网站黑白名单</a></li>
+<li><a href="#images">查看检测到的图片</a></li>
+<li><a href="#log">查看活动日志</a></li>
+<li><a href="#password">修改密码和使用恢复码</a></li>
+<li><a href="#backup">备份设置、切换语言</a></li>
+<li><a href="#update">更新 Karma</a></li>
+<li><a href="#maintain">维护和卸载</a></li>
+<li><a href="#faq">常见问题</a></li>
+</ol>
+</nav>
+
+<h2 id="about">1. Karma 能做什么</h2>
+<p>Karma 在手机本机检查屏幕画面。发现色情图片或视频时，它会返回桌面、关闭来源应用，并在一段时间内不允许重新打开。管理员还可以禁止某些应用和网站，或规定应用每天的使用时段。</p>
+<table>
+<tr><th>角色</th><th>做什么</th></tr>
+<tr><td><b>管理员</b>（家长、监督人）</td><td>设置并保管密码，修改规则，查看日志和检测到的图片。</td></tr>
+<tr><td><b>手机使用者</b></td><td>正常使用手机。不用密码也能查看保护状态、切换语言、备份设置和检查更新。</td></tr>
+</table>
+<div class="note"><p><b>关于隐私：</b>识别全部在本机完成，屏幕画面不会上传。只有因非法图片而关闭应用时，才会把当时的整个屏幕画面加密保存在本机，供管理员查看。请事先告知手机使用者。</p></div>
+
+<h2 id="install">2. 下载和安装</h2>
+<ol>
+<li>用手机浏览器打开下载页，下载 <code>Karma-android-v0.1.9.apk</code>：
+<ul>
+<li>国内推荐：<a href="https://gitee.com/karmakarma/Karma/releases/tag/android-v0.1.9">Gitee 下载页</a></li>
+<li>或者：<a href="https://github.com/csbuddhist/Karma/releases/tag/android-v0.1.9">GitHub 下载页</a></li>
+</ul></li>
+<li>下载后点开 APK 文件。手机如果提示“不允许安装未知应用”，按提示进入设置，允许当前浏览器或文件管理器安装，再返回继续。</li>
+<li>安装完成后，点“打开”。已经装过旧版本的，直接安装新版本即可，密码、规则和日志都会保留。</li>
+</ol>
+
+<h2 id="first">3. 首次设置密码</h2>
+<p>这一步请由管理员操作。</p>
+<div class="row"><div>
+<h3>设置管理员密码</h3>
+<ol>
+<li>在 ① 处输入两遍密码，至少 10 个字符。</li>
+<li>点 ②“设置密码”。</li>
+</ol>
+<p>不要使用手机锁屏密码、生日等容易猜到的内容，也不要告诉手机使用者。</p>
+<div class="note"><p>v0.1.9 的这个页面上写着“从不保存截图”，这句说明没有及时更新。实际情况以本说明书<a href="#about">第 1 节</a>的隐私说明为准。</p></div>
+</div><figure><img src="images/setup.webp" alt="设置管理员密码页面"><figcaption>设置管理员密码</figcaption></figure></div>
+<div class="row"><div>
+<h3>抄下恢复码</h3>
+<p>设置密码后会显示 8 个恢复码。忘记密码时，每个恢复码可以解锁一次。</p>
+<ol>
+<li>把 8 个恢复码全部抄在纸上，和密码一起收好。</li>
+<li>核对无误后，点“我已保存”。</li>
+</ol>
+<div class="warn"><p><b>恢复码只显示这一次。</b>密码和恢复码都丢失后，就无法再进入管理员区域。</p></div>
+</div><figure><img src="images/codes.webp" alt="恢复码窗口"><figcaption>恢复码（图中已打码）</figcaption></figure></div>
+
+<h2 id="wizard">4. 完成设置向导</h2>
+<p>设置密码后会进入“状态”页。向导中每一项前面的符号表示：<b>✓</b> 已完成，<b>!</b> 还没完成，<b>•</b> 需要自己确认。请按顺序逐项完成。</p>
+<div class="row"><div>
+<table>
+<tr><th>项目</th><th>作用</th></tr>
+<tr><td>① 无障碍服务</td><td>让 Karma 检查屏幕，<b>必须开启</b></td></tr>
+<tr><td>② 允许受限设置</td><td>无障碍开关打不开时才需要</td></tr>
+<tr><td>③ 设备管理器</td><td>防止 Karma 被随意卸载</td></tr>
+<tr><td>④ 不限制电池使用</td><td>防止系统暂停保护</td></tr>
+<tr><td>⑤ 通知</td><td>显示保护状态，保护被削弱时提醒</td></tr>
+<tr><td>⑥ 自启动</td><td>国产手机需要，重启后自动恢复保护</td></tr>
+</table>
+</div><figure><img src="images/checklist.webp" alt="设置向导"><figcaption>设置向导</figcaption></figure></div>
+
+<h3>① 开启无障碍服务</h3>
+<ol>
+<li>点“无障碍服务”右侧的“打开”，进入系统的无障碍设置。</li>
+<li>找到并点开“Karma 保护”。有的手机要先点“已下载的应用”或“已安装的服务”。</li>
+<li>打开“使用‘Karma 保护’”开关，在弹窗中点“允许”。</li>
+<li>返回 Karma。</li>
+</ol>
+<div class="pics">
+<figure><img src="images/a11y-list.webp" alt="无障碍设置列表"><figcaption>点“Karma 保护”</figcaption></figure>
+<figure><img src="images/a11y-switch.webp" alt="Karma 保护开关"><figcaption>打开开关</figcaption></figure>
+<figure><img src="images/a11y-allow.webp" alt="允许无障碍权限弹窗"><figcaption>点“允许”</figcaption></figure>
+</div>
+
+<h3>② 开关是灰色的，或提示“受限制的设置”</h3>
+<p>Android 13 及以上可能出现这种情况：</p>
+<ol>
+<li>先在无障碍设置里点一次“Karma 保护”的开关，关掉系统提示。</li>
+<li>回到 Karma，点“允许受限设置”右侧的“打开”，进入“应用信息”。</li>
+<li>点右上角的 <b>⋮</b>，选择“允许受限设置”，按提示验证锁屏密码。</li>
+<li>再回去开启无障碍服务。</li>
+</ol>
+
+<h3>③ ④ ⑤ 设备管理器、电池和通知</h3>
+<p>分别点右侧的“启用”或“打开”，然后在系统弹窗中同意：</p>
+<div class="pics">
+<figure><img src="images/device-admin.webp" alt="启用设备管理应用"><figcaption>③ 点“启用此设备管理应用”</figcaption></figure>
+<figure><img src="images/battery.webp" alt="允许后台运行"><figcaption>④ 点“允许”</figcaption></figure>
+<figure><img src="images/notify.webp" alt="允许通知"><figcaption>⑤ 点“允许”</figcaption></figure>
+</div>
+
+<h3>⑥ 自启动（小米、OPPO、vivo、华为、荣耀、三星）</h3>
+<p>点“打开”，在列表里找到 Karma，允许它自动启动和在后台运行。如果打开的不是自启动页面，请在系统设置中搜索“自启动”或“应用启动管理”。不同手机的名称和位置会有差别。</p>
+
+<div class="row"><div>
+<h3>确认保护已开启</h3>
+<p>页面顶部应显示“<b>保护已开启</b>”和“<b>图像识别：就绪</b>”。</p>
+<p>如果仍显示“保护尚未运行”，请先检查无障碍服务是否已打开。</p>
+</div><figure><img src="images/status-ok.webp" alt="保护已开启"><figcaption>设置完成后的状态页</figcaption></figure></div>
+
+<div class="row"><div>
+<h3>最后一步：启用设置看门</h3>
+<p>在“状态”页向下滑，找到“设置看门”，点“启用设置看门”。无障碍服务和设备管理器都完成后，这个按钮才能点。</p>
+<p>启用后，打开可能关闭 Karma 的系统页面时，会要求输入管理员密码。</p>
+<div class="note"><p>建议先完成其他所有设置，再启用看门，否则调整系统设置时会反复要求输入密码。</p></div>
+</div><figure><img src="images/guard.webp" alt="启用设置看门按钮"><figcaption>点“启用设置看门”</figcaption></figure></div>
+
+<h3>可选：设备所有者模式</h3>
+<p>这个模式提供更强的防卸载和防篡改保护，需要一台装有 adb 工具的电脑，而且手机上<b>没有登录任何账号</b>。适合刚拿到手、还没使用的手机，一般用户可以跳过。打开手机的 USB 调试，连接电脑后执行一次：</p>
+<pre><code>adb shell dpm set-device-owner com.karma.android/.guard.KarmaDeviceAdminReceiver</code></pre>
+
+<h2 id="blocked">5. 应用被关闭时会看到什么</h2>
+<div class="row"><div>
+<p>Karma 关闭应用后会回到桌面，并显示全屏提示：</p>
+<ul>
+<li><b>原因</b>：例如“检测到非法图片”。</li>
+<li><b>倒计时</b>：例如“3:49 后可重新打开”。倒计时结束前再次打开，会立即被关闭。</li>
+<li><b>知道了</b>：点后等 10 秒，提示会自动消失。不点的话，30 秒后也会消失。</li>
+<li><b>管理员解锁</b>：输入管理员密码，可以提前结束倒计时。</li>
+</ul>
+<p>如果应用或网站本身是被规则禁止的，解锁后再打开仍会被关闭，需要在管理员区域修改规则。</p>
+</div><figure><img src="images/block-real.webp" alt="手机上的拦截提示"><figcaption>手机实拍：点“知道了”后的倒计时</figcaption></figure></div>
+<table>
+<tr><th>提示的原因</th><th>含义</th></tr>
+<tr><td>检测到非法图片</td><td>屏幕上出现了色情图片或视频</td></tr>
+<tr><td>此应用已被禁止</td><td>管理员把这个应用设为“禁止”</td></tr>
+<tr><td>此网站已被禁止</td><td>网站在黑名单中</td></tr>
+<tr><td>当前时段不允许使用</td><td>不在管理员允许的时间内</td></tr>
+<tr><td>页面标题命中禁止关键词</td><td>网页标题含有成人内容词语</td></tr>
+<tr><td>无法检查浏览器隐私窗口</td><td>打开了无痕标签页</td></tr>
+</table>
+<div class="pics">
+<figure><img src="images/block-app.webp" alt="应用被禁止的提示"><figcaption>应用被禁止</figcaption></figure>
+<figure><img src="images/block-site.webp" alt="网站被禁止的提示"><figcaption>网站被禁止</figcaption></figure>
+<figure><img src="images/unlock-app.webp" alt="管理员解锁页面"><figcaption>点“管理员解锁”后输入密码</figcaption></figure>
+</div>
+
+<h2 id="admin">6. 进入管理员区域</h2>
+<div class="row"><div>
+<ol>
+<li>打开 Karma，点右上方的“管理员”。</li>
+<li>在 ① 处输入管理员密码，点 ②“解锁”。</li>
+</ol>
+<ul>
+<li>离开 Karma 后会自动锁定。一直停留在页面上，15 分钟后也需要重新输入密码。</li>
+<li>连续输错 5 次，要等 30 秒才能再试。</li>
+<li>用完后，可以点页面最底部的“锁定管理员区域”。</li>
+</ul>
+</div><figure><img src="images/admin-login.webp" alt="管理员登录"><figcaption>输入管理员密码</figcaption></figure></div>
+<div class="row"><div>
+<h3>保护开关</h3>
+<table>
+<tr><th>选项</th><th>说明</th></tr>
+<tr><td>启用保护</td><td>总开关，平时保持打开</td></tr>
+<tr><td>图像识别</td><td>检查屏幕上的图片和视频</td></tr>
+<tr><td>关闭禁止截图的浏览器窗口</td><td>打开无痕标签页时直接关闭浏览器</td></tr>
+<tr><td>被关闭的应用在 … 秒内保持禁止</td><td>拖动滑块调整，10 秒到 10 分钟，默认 60 秒</td></tr>
+</table>
+<p><b>修改后要点“保存”才会生效。</b></p>
+</div><figure><img src="images/protection.webp" alt="保护设置"><figcaption>保护设置</figcaption></figure></div>
+
+<h2 id="apps">7. 设置应用规则和使用时段</h2>
+<div class="row"><div>
+<ol>
+<li>在“应用”部分，点“添加应用规则”。</li>
+<li>在列表中找到应用，选择一种规则：
+<ul>
+<li><b>禁止</b>：一打开就关闭。</li>
+<li><b>允许</b>：始终放行，不检查画面。只给确实放心的应用使用。</li>
+<li><b>时段</b>：规定每天什么时间可以用。</li>
+</ul></li>
+</ol>
+<p>规则选好后立即生效。要取消规则，点它右侧的“移除”。</p>
+</div><figure><img src="images/app-picker.webp" alt="选择应用"><figcaption>选择应用和规则</figcaption></figure></div>
+<h3>设置每天的使用时段</h3>
+<ol>
+<li>点应用右侧的“时段”。</li>
+<li>选择“每天仅在以下时段允许使用”或“每天在以下时段禁止使用”。</li>
+<li>点开始和结束时间，在时钟上选好后点“确定”。需要多个时段时，点“添加时段”，每个应用最多 8 段。</li>
+<li>点“保存”。</li>
+</ol>
+<p>结束时间比开始时间早，表示到第二天。例如晚上 10 点到早上 7 点，就设为 22:00–07:00。到了禁止时间，正在使用的应用会在大约 15 秒内被关闭。</p>
+<div class="pics">
+<figure><img src="images/schedule.webp" alt="时段设置"><figcaption>设置时段</figcaption></figure>
+<figure><img src="images/timepicker.webp" alt="选择时间"><figcaption>选择时间</figcaption></figure>
+<figure><img src="images/app-rules.webp" alt="应用规则列表"><figcaption>已添加的规则，可编辑或移除</figcaption></figure>
+</div>
+
+<h2 id="sites">8. 设置网站黑白名单</h2>
+<div class="row"><div>
+<ul>
+<li><b>黑名单</b>：在浏览器中一打开就关闭。</li>
+<li><b>白名单</b>：始终放行，不会因图片或标题被关闭。</li>
+</ul>
+<ol>
+<li>在对应名单下的输入框里填写网站，例如 <code>example.com</code>，也可以直接粘贴完整网址。</li>
+<li>点“加入黑名单”或“加入白名单”。</li>
+</ol>
+<p>规则对子域名同样有效，例如 <code>example.com</code> 也包括 <code>m.example.com</code>。同一个网站只能在一个名单里。</p>
+<div class="warn"><p>网址里的点要用英文句点“<b>.</b>”。中文输入法可能会打成“<b>。</b>”，请切换到英文输入。</p></div>
+</div><figure><img src="images/sites.webp" alt="网站黑白名单"><figcaption>网站黑白名单</figcaption></figure></div>
+
+<h2 id="images">9. 查看检测到的图片</h2>
+<div class="row"><div>
+<p>因非法图片关闭应用时，Karma 会加密保存当时的整个屏幕画面，方便管理员核实。其他应用和文件管理器都看不到这些图片。</p>
+<ul>
+<li>最多保存 500 张、200 MB，超出后先删除最早的。</li>
+<li>不想保存时，关闭“保存检测到的图片”。</li>
+<li>点“全部删除”并确认，可以清空已保存的图片。</li>
+</ul>
+</div><figure><img src="images/evidence.webp" alt="检测图片"><figcaption>管理员 → 检测图片</figcaption></figure></div>
+<h3>导出图片</h3>
+<ol>
+<li>点“导出为压缩包”，再输入一次管理员密码。</li>
+<li>选择保存位置，点“保存”。请在 5 分钟内完成，否则要重新输入密码。</li>
+<li>看到“已导出 … 张图片”就完成了。这时管理员区域会自动锁定，属于正常现象。</li>
+<li>用文件管理器解压 ZIP，就能查看图片。其中的 <code>index.csv</code> 列出了每张图片的时间、应用、原因和风险分。</li>
+</ol>
+<div class="pics">
+<figure><img src="images/export-password.webp" alt="导出前输入密码"><figcaption>再次输入管理员密码</figcaption></figure>
+<figure><img src="images/export-save.webp" alt="选择保存位置"><figcaption>选好位置后点“保存”</figcaption></figure>
+</div>
+<div class="warn"><p><b>导出的压缩包没有加密</b>，能打开这个文件的人都能看到图片。请存到只有管理员能访问的地方，看完就删除。</p></div>
+
+<h2 id="log">10. 查看活动日志</h2>
+<div class="row"><div>
+<p>“活动日志”显示最近 100 条记录，最新的在最上面，可以在列表内上下滑动。日志不记录网页标题和网址。</p>
+<p>每条记录依次是时间、事件、结果和相关的应用，部分记录还有中文原因。常见的英文见下表。</p>
+</div><figure><img src="images/log.webp" alt="活动日志"><figcaption>活动日志</figcaption></figure></div>
+<table>
+<tr><th>日志中的英文</th><th>含义</th></tr>
+<tr><td><code>enforcement · closed</code></td><td>关闭了一个应用，下一行是原因</td></tr>
+<tr><td><code>evidence · saved</code></td><td>保存了一张检测图片</td></tr>
+<tr><td><code>evidence_export · exported</code></td><td>导出了检测图片</td></tr>
+<tr><td><code>administrator_authentication</code></td><td>有人输入管理员密码，<code>success</code> 表示正确</td></tr>
+<tr><td><code>policy_changed</code></td><td>修改了规则</td></tr>
+<tr><td><code>accessibility_disconnected</code></td><td>无障碍服务断开；如果不是更新或重启引起的，请检查保护状态</td></tr>
+<tr><td><code>update_install · installed</code></td><td>Karma 已更新</td></tr>
+</table>
+
+<h2 id="password">11. 修改密码和使用恢复码</h2>
+<div class="row"><div>
+<h3>修改密码</h3>
+<p>在管理员区域的“密码”部分输入两遍新密码，点“修改密码”。</p>
+<h3>忘记密码</h3>
+<ol>
+<li>在“管理员”页点“使用恢复码”。</li>
+<li>输入一个没用过的恢复码，点“解锁”。</li>
+<li>进入后马上在“密码”部分设置新密码。</li>
+</ol>
+<p>用过的恢复码会失效，建议在纸上划掉。</p>
+<h3>恢复码丢失或快用完</h3>
+<p>点“生成新恢复码”，重新抄下 8 个。旧的恢复码会全部失效。</p>
+</div><figure><img src="images/recovery.webp" alt="使用恢复码"><figcaption>用恢复码解锁</figcaption></figure></div>
+
+<h2 id="backup">12. 备份设置、切换语言</h2>
+<div class="row"><div>
+<p>这些功能在“状态”页下方，不需要管理员密码。</p>
+<h3>备份和恢复规则</h3>
+<ul>
+<li><b>导出设置</b>：把当前规则保存成一个文件。文件已用管理员密码加密，别人看不到也改不了。</li>
+<li><b>导入设置</b>：选择之前导出的文件，确认后会替换当前规则。</li>
+</ul>
+<p>换手机时，把文件复制到新手机再导入。这时需要输入新手机的管理员密码；如果导出时用的是另一个密码，也要一起填写。</p>
+<p>备份只包含规则，不包含密码、日志和检测到的图片。</p>
+<h3>切换语言</h3>
+<p>可以选择“跟随系统”“English”或“简体中文”，立即生效。</p>
+</div><figure><img src="images/language-backup.webp" alt="语言和设置备份"><figcaption>状态 → 语言、设置备份</figcaption></figure></div>
+
+<h2 id="update">13. 更新 Karma</h2>
+<div class="row"><div>
+<p>Karma 每天两次在 Wi-Fi 下自动检查更新。也可以在“状态 → 更新”中点“立即检查更新”，不需要密码。更新后，密码和规则都会保留。</p>
+<h3>第一次使用前，先允许安装更新</h3>
+<ol>
+<li>进入“管理员 → 更新”，点“允许安装更新”。</li>
+<li>在系统页面允许 Karma 安装应用，然后返回。</li>
+</ol>
+<p>第一次更新时系统会弹窗确认，点“更新”或“安装”即可。</p>
+<p>如果显示“无法连接 GitHub 和 Gitee”，请检查网络后再试，或按<a href="#install">第 2 节</a>手动下载新版本安装。</p>
+</div><figure><img src="images/update.webp" alt="更新"><figcaption>状态 → 更新</figcaption></figure></div>
+
+<h2 id="maintain">14. 维护和卸载</h2>
+<div class="row"><div>
+<h3>需要修改系统设置时</h3>
+<p>启用设置看门后，进入某些系统页面会看到密码提示。输入管理员密码后，10 分钟内可以正常修改。也可以提前在“管理员 → 维护与卸载”中点“打开维护窗口”。</p>
+</div><figure><img src="images/guard-prompt.webp" alt="设置看门的密码提示"><figcaption>设置看门要求输入密码</figcaption></figure></div>
+<div class="row"><div>
+<h3>卸载 Karma</h3>
+<ol>
+<li>进入“管理员 → 维护与卸载”，点“准备卸载”。</li>
+<li>点“确认”，再在系统弹窗中确认卸载。</li>
+</ol>
+<div class="warn"><p>卸载会删除规则、日志和已保存的检测图片。需要保留的，请先导出设置和图片。</p></div>
+</div><figure><img src="images/uninstall.webp" alt="准备卸载"><figcaption>准备卸载</figcaption></figure></div>
+
+<h2 id="faq">15. 常见问题</h2>
+<h3>显示“保护尚未运行”怎么办？</h3>
+<p>通常是无障碍服务没有打开。到“设置向导”里重新打开它。如果经常自动关闭，请检查“不限制电池使用”和“自启动”是否都已允许。</p>
+<h3>正常的内容被误关了怎么办？</h3>
+<p>图像识别有时会误判。管理员可以先在“检测图片”里导出图片核实，再决定是否处理：</p>
+<ul>
+<li>只想马上继续使用：在提示页点“管理员解锁”。</li>
+<li>某个可信的网站经常误判：把它加入白名单。</li>
+<li>某个可信的应用经常误判：添加“允许”规则。</li>
+</ul>
+<h3>添加的网站没有生效？</h3>
+<p>先检查网址有没有写错，尤其是英文句点。再确认“启用保护”已打开，并且网站没有被放进另一个名单。</p>
+<h3>重启手机后还有保护吗？</h3>
+<p>有，Karma 会自动恢复运行。国产手机需要允许自启动。建议重启后打开 Karma，确认显示“保护已开启”。</p>
+<h3>会很耗电吗？</h3>
+<p>屏幕画面不变时，Karma 会降低检查频率，30 秒没有变化就暂停检查。看视频时会持续检查，耗电会多一些。</p>
+<h3>管理员平时要做什么？</h3>
+<p>建议每周看一次：保护是否开启，活动日志有没有异常，有没有新版本。管理员密码和恢复码请由监督人保管，不要交给使用这部手机的人。</p>
+
+<footer>
+<p>Karma 是开源软件，采用 GPL-3.0-only 许可证。项目主页：<a href="https://gitee.com/karmakarma/Karma">gitee.com/karmakarma/Karma</a>、<a href="https://github.com/csbuddhist/Karma">github.com/csbuddhist/Karma</a></p>
+<p>截图来自 v0.1.9，系统页面在不同品牌的手机上会有差别。请在合法授权范围内使用，并事先告知手机使用者。</p>
+</footer>
+</main>
+</body>
+</html>
