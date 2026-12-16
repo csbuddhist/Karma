@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [技术说明](技术说明.md) · [Windows 安装与测试指南](docs/windows-installation-guide.md)
 
-**安卓版使用说明书**（图文版，适用于 v0.1.9）：Gitee [PDF 在线看](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML 下载](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.html)；GitHub [PDF](https://github.com/csbuddhist/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.pdf) · [HTML](https://github.com/csbuddhist/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.html)。HTML 是单个文件，下载后用浏览器打开。
+**安卓版使用说明书**（图文版，适用于 v0.1.9）：Gitee [PDF 下载](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML 下载](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.html)；GitHub [PDF 在线看](https://github.com/csbuddhist/Karma/blob/main/docs/manual/karma-android-manual-zh.pdf) · [HTML 下载](https://github.com/csbuddhist/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.html)。HTML 是单个文件，下载后用浏览器打开。
 
 Karma 是一款面向 Windows（Android 开发预览中，macOS 规划中）的本地色情内容防护与数字健康软件。它持续监控所有显示器，识别到高风险图片或视频后关闭来源应用，并提供网址与应用黑白名单、断网屏蔽、两级密码、审计日志和防随意退出能力。Android 版同样提供画面识别、网站与应用黑白名单、每日使用时段和防卸载保护。所有识别都在本机完成，屏幕画面不会上传。
 
@@ -167,7 +167,7 @@ Karma 只应由设备所有者、监护人或组织在合法授权范围内用�
 
 Android 客户端位于 `apps/karma-android`，与桌面端共享同一套 Rust 决策核心（`crates/karma-mobile-ffi`）、同一模型和同一策略格式。当前 APK [android-v0.1.9](https://github.com/csbuddhist/Karma/releases/tag/android-v0.1.9) 是开发预览版：已在 Android 15 模拟器上验证，尚未完成 [Android 验收清单](docs/android-acceptance.md) 中的真机验收。
 
-功能介绍见 [Android 版功能](#android-版功能开发预览)，操作步骤见使用说明书：[PDF](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML 下载](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.html)。
+功能介绍见 [Android 版功能](#android-版功能开发预览)，操作步骤见使用说明书：[PDF 下载](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML 下载](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.9/karma-android-manual-zh.html)。
 
 - **实现**：无障碍服务 `takeScreenshot()` 取帧（画面持续变化时保持每秒 1 帧），ONNX Runtime（XNNPACK）运行 viddexa-nano；管理员密码以 Argon2id 保存。首次自动更新会弹出系统确认，此后（Android 12 及以上）以及设备所有者模式下可静默安装；允许 Karma 安装应用和关闭自动更新需在“管理员 → 更新”中操作。
 - **系统要求**：Android 11（API 30）及以上，arm64；模拟器可用 x86_64。界面支持简体中文和英文，可在“状态 → 语言”中切换，无需密码。
