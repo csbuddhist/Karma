@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Technical Overview](TECHNICAL.md) · [Windows Installation and Testing Guide (Chinese)](docs/windows-installation-guide.md)
 
-**Android user manual** (illustrated, in Simplified Chinese, for v0.1.10): Gitee [PDF download](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML download](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.10/karma-android-manual-zh.html); GitHub [PDF online](https://github.com/csbuddhist/Karma/blob/main/docs/manual/karma-android-manual-zh.pdf) · [HTML download](https://github.com/csbuddhist/Karma/releases/download/android-v0.1.10/karma-android-manual-zh.html). The HTML is a single file; download it and open it in a browser.
+**Android user manual** (illustrated, in Simplified Chinese, for v0.1.11): Gitee [PDF download](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML download](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.11/karma-android-manual-zh.html); GitHub [PDF online](https://github.com/csbuddhist/Karma/blob/main/docs/manual/karma-android-manual-zh.pdf) · [HTML download](https://github.com/csbuddhist/Karma/releases/download/android-v0.1.11/karma-android-manual-zh.html). The HTML is a single file; download it and open it in a browser.
 
 Karma is a local pornography-protection and digital-wellbeing application for Windows (Android is in developer preview; macOS is planned). It continuously monitors every display, closes the source application when it detects high-risk images or videos, and provides website and application allowlists/blocklists, blocking schedules, two-level passwords, audit logs, and protection against casual termination. The Android client also provides screen recognition, website and app allowlists/blocklists, daily usage times, and uninstall protection. All recognition runs on the device; screen content is never uploaded.
 
@@ -165,16 +165,16 @@ Karma should be used only for content protection by device owners, guardians, or
 
 ## Android (Developer Preview)
 
-The Android client lives in `apps/karma-android` and shares the desktop's Rust decision core (`crates/karma-mobile-ffi`), model, and policy format. The current APK, [android-v0.1.10](https://github.com/csbuddhist/Karma/releases/tag/android-v0.1.10), is a developer preview: it has been verified on an Android 15 emulator but has not yet passed real-device testing against the [Android acceptance checklist](docs/android-acceptance.md).
+The Android client lives in `apps/karma-android` and shares the desktop's Rust decision core (`crates/karma-mobile-ffi`), model, and policy format. The current APK, [android-v0.1.11](https://github.com/csbuddhist/Karma/releases/tag/android-v0.1.11), is a developer preview: it has been verified on an Android 15 emulator but has not yet passed real-device testing against the [Android acceptance checklist](docs/android-acceptance.md).
 
-See [Android features](#android-features-developer-preview) for what it does, and the user manual (in Chinese) for step-by-step use: [PDF download](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML download](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.10/karma-android-manual-zh.html).
+See [Android features](#android-features-developer-preview) for what it does, and the user manual (in Chinese) for step-by-step use: [PDF download](https://gitee.com/karmakarma/Karma/raw/main/docs/manual/karma-android-manual-zh.pdf) · [HTML download](https://gitee.com/karmakarma/Karma/releases/download/android-v0.1.11/karma-android-manual-zh.html).
 
 - **Implementation**: frames come from the accessibility service's `takeScreenshot()` (kept at 1 fps while the screen keeps changing) and ONNX Runtime with XNNPACK runs viddexa-nano; the administrator password is stored with Argon2id. The first automatic update shows the system confirmation; later ones (Android 12 and later), and every update under Device Owner, install silently. Allowing Karma to install apps and turning automatic updates off stay under Administrator → Updates.
 - **Requirements**: Android 11 (API 30) or later on arm64; x86_64 for emulators. The interface is in English and Simplified Chinese and can be switched under Status → Language without a password.
 
 Installation:
 
-1. Download `Karma-android-v0.1.10.apk` from [android-v0.1.10](https://github.com/csbuddhist/Karma/releases/tag/android-v0.1.10) and check it against `SHA256SUMS-android-v0.1.10.txt` on the same page.
+1. Download `Karma-android-v0.1.11.apk` from [android-v0.1.11](https://github.com/csbuddhist/Karma/releases/tag/android-v0.1.11) and check it against `SHA256SUMS-android-v0.1.11.txt` on the same page.
 2. Open the APK on the phone to install it (allow your browser or file manager to install unknown apps).
 3. Open Karma, set the administrator password, write down the recovery codes, then follow the setup checklist to enable the accessibility service, device admin, unrestricted battery use, and notifications. On Android 13 and later, if the accessibility switch is greyed out, first choose "Allow restricted settings" from the ⋮ menu in App info.
 4. Add app and website rules on the Administrator tab, then arm the settings guard.
