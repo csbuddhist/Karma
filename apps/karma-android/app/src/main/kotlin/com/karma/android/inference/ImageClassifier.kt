@@ -30,7 +30,7 @@ class ImageClassifier private constructor(
     private val motion = MotionRegionTracker()
     private var crop = IntArray(0)
 
-    /** The whole frame's scores and those of its moving regions, see [classifyWithFocus]. */
+    /** The whole frame's scores and those of the regions looked at on their own, see [classifyWithFocus]. */
     class FrameScores(val whole: ClassifierProbabilities, val focus: List<ClassifierProbabilities>)
 
     /** Whether the last frame given to [classifyWithFocus] showed motion, such as a playing video. */
@@ -41,35 +41,53 @@ class ImageClassifier private constructor(
 
     /**
      * Scores the whole frame, then each moving region on its own (desktop
-     * `MotionFocusClassifier`). The whole-frame inference shrinks a video that covers part
-     * of the screen to a small patch of the model input among unrelated page content, which
-     * dilutes its score; each crop is read from the full-resolution screenshot and given to
-     * the model at its own scale. Not thread-safe; call from one thread.
+     * `MotionFocusClassifier`) and each picture without color. The whole-frame inference shrinks
+     * a video or picture that covers part of the screen to a small patch of the model input among
+     * unrelated page content, which dilutes its score. Pictures in shades of gray suffer most:
+     * they also lack the skin tones the model looks for. Each crop is read from the
+     * full-resolution screenshot and given to the model at its own scale. Not thread-safe; call
+     * from one thread.
      */
     fun classifyWithFocus(pixels: IntArray, width: Int, height: Int): FrameScores {
-        var regions: List<MotionRegionTracker.Region> = emptyList()
+        var moving: List<MotionRegionTracker.Region> = emptyList()
+        var pictures: List<MotionRegionTracker.Region> = emptyList()
         var preparedWidth = width
         var preparedHeight = height
         val whole = classify(pixels, width, height) { prepared, w, h ->
             preparedWidth = w
             preparedHeight = h
-            regions = motion.observe(prepared, w, h, width, height)
+            moving = motion.observe(prepared, w, h, width, height)
+            pictures = PictureRegions.find(prepared, w, h).filter { PictureRegions.isMonochrome(prepared, w, it) }
         }
-        val focus = regions.mapNotNull { region ->
+        fun <T : Any> inCrop(region: MotionRegionTracker.Region, score: (Int, Int) -> T): T? {
             val area = MotionRegionTracker.scaled(region, preparedWidth, preparedHeight, width, height)
-            if (area.width <= 0 || area.height <= 0) return@mapNotNull null
+            if (area.width <= 0 || area.height <= 0) return null
             val size = area.width * area.height
             if (crop.size < size) crop = IntArray(size)
             for (row in 0 until area.height) {
                 System.arraycopy(pixels, (area.y + row) * width + area.x, crop, row * area.width, area.width)
             }
             try {
-                classify(crop, area.width, area.height)
+                return score(area.width, area.height)
             } finally {
                 crop.fill(0)
             }
         }
+        val focus = moving.mapNotNull { inCrop(it) { w, h -> classify(crop, w, h) } } +
+            pictures.mapNotNull { inCrop(it, ::classifyMonochromeCrop) }
         return FrameScores(whole, focus)
+    }
+
+    /**
+     * Scores the monochrome picture in [crop]. One that looks risky is scored again as its
+     * [PictureRegions.warmMirror], and the average of both counts.
+     */
+    private fun classifyMonochromeCrop(width: Int, height: Int): ClassifierProbabilities {
+        val gray = classify(crop, width, height)
+        // Mostly harmless: the average could not reach an enforcement threshold anyway.
+        if (gray.normal + gray.drawing >= 0.5f) return gray
+        PictureRegions.warmMirror(crop, width, height)
+        return average(gray, classify(crop, width, height))
     }
 
     /** Scores one frame of `0xAARRGGBB` pixels. Not thread-safe; call from one thread. */
@@ -157,6 +175,14 @@ class ImageClassifier private constructor(
             }
             return LoadResult.Ready(ImageClassifier(manifest, environment, session))
         }
+
+        fun average(first: ClassifierProbabilities, second: ClassifierProbabilities) = ClassifierProbabilities(
+            normal = (first.normal + second.normal) / 2,
+            hentai = (first.hentai + second.hentai) / 2,
+            porn = (first.porn + second.porn) / 2,
+            sexy = (first.sexy + second.sexy) / 2,
+            drawing = (first.drawing + second.drawing) / 2,
+        )
 
         fun softmax(logits: FloatArray): FloatArray {
             val max = logits.max()

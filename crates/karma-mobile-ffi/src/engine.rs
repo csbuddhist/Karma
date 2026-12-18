@@ -29,8 +29,9 @@ const MAX_COOLDOWN_SECONDS: u64 = 3600;
 const MINUTES_PER_WEEK: u32 = 10_080;
 const MINUTES_PER_DAY: u32 = 1440;
 const MS_PER_MINUTE: i64 = 60_000;
-/// Moving regions classified besides the whole frame, as on the desktop.
-pub const MAX_FOCUS_REGIONS: usize = 2;
+/// Regions classified besides the whole frame: two moving ones, as on the
+/// desktop, and two pictures without color.
+pub const MAX_FOCUS_REGIONS: usize = 4;
 
 /// What a browser window that refuses screenshots leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -219,8 +220,8 @@ impl Engine {
 
     /// Decides from the window context, the whole classified frame, and the
     /// classified crops of its moving regions (such as a video playing in a
-    /// small player). The riskiest of them counts as the frame's score, as in
-    /// the desktop `MotionFocusClassifier`.
+    /// small player) and monochrome pictures. The riskiest of them counts as
+    /// the frame's score, as in the desktop `MotionFocusClassifier`.
     pub fn observe_focused_frame(
         &mut self,
         probabilities: &ClassifierProbabilities,
