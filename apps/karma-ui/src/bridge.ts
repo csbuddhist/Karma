@@ -10,7 +10,7 @@ export const defaultConsoleState: ConsoleState = {
   protectionEnabled: true,
   launchAtStartup: true,
   updates: { autoInstall: true },
-  productVersion: "0.4.4",
+  productVersion: "0.4.5",
   superPasswordSet: false,
   uninstall: null,
   update: { phase: "idle", lastCheckedAtMs: null, availableVersion: null, lastError: null },
