@@ -243,6 +243,8 @@ Thresholds must be updatable through signed configuration. After a model match, 
 
 The image risk score is `porn + w × hentai + 0.35 × sexy`. `hentai` counts fully (`w = 1`) only when its probability is at least 0.95 or `porn` is at least as likely; otherwise `w = 0.5`. Dark, text-heavy screen UI such as GitHub pages is often misread by the model as line-art hentai, and this rule keeps those frames below the enforcement threshold.
 
+Some pages of text, such as Word documents, code, and chats, are misread with a `hentai` probability above 0.95. On the desktop, a score that rests on such a result is therefore checked against the pictures in the frame (`infer_confirmed`). The prepared frame is searched for picture regions: 8 px cells with at most 25% of their pixels in one of the frame's flat background tones, joined into areas of at least 48 px on the short edge. Text, documents, and flat-colored interface have none, in light and dark themes alike. Up to 2 regions are cropped and classified on their own, and `hentai` counts fully only when one of them reaches `porn + hentai ≥ 0.5`; otherwise `w = 0.5`. Only frames that would otherwise be enforced cost these extra inferences.
+
 In the current Windows test build, saving the console risk threshold also updates the immediate-enforcement threshold, including migration of previously saved mismatched values. Disabling image recognition stops image classifier work and prevents image evidence or disposition events.
 
 ### Data and Encryption

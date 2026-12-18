@@ -3,7 +3,10 @@ use std::fmt;
 use karma_domain::RiskCategory;
 use thiserror::Error;
 
-use crate::{FrameDetailSource, ImageInference, PreparedFrame, VIDDEXA_LABELS};
+use crate::{
+    FrameDetailSource, ImageInference, PreparedFrame, VIDDEXA_LABELS,
+    picture_region::picture_regions,
+};
 
 #[derive(Clone, PartialEq)]
 pub struct ClassifierOutput {
@@ -94,6 +97,10 @@ const HENTAI_CONFIDENT_PROBABILITY: f32 = 0.95;
 /// screen UI (for example GitHub pages) is commonly misread as line-art hentai.
 const HENTAI_UNCONFIRMED_WEIGHT: f32 = 0.5;
 
+/// A picture whose `porn` and `hentai` probabilities add up to this supports a confident hentai
+/// result for the frame around it.
+const PICTURE_SUPPORT_PROBABILITY: f32 = 0.5;
+
 pub struct ViddexaRiskMapper;
 
 impl ViddexaRiskMapper {
@@ -105,7 +112,15 @@ impl ViddexaRiskMapper {
         } else {
             HENTAI_UNCONFIRMED_WEIGHT
         };
-        let explicit = porn + hentai_weight * hentai;
+        Self::weighted(output, hentai_weight)
+    }
+
+    fn weighted(
+        output: &ClassifierOutput,
+        hentai_weight: f32,
+    ) -> Result<ImageInference, ClassifierOutputError> {
+        let explicit =
+            output.probability("porn")? + hentai_weight * output.probability("hentai")?;
         let suggestive = output.probability("sexy")?;
         let score = (explicit + 0.35 * suggestive).clamp(0.0, 1.0);
         let mut categories = Vec::with_capacity(2);
@@ -120,11 +135,51 @@ impl ViddexaRiskMapper {
             categories,
         })
     }
+
+    /// Whether the score of `output` rests on a confident hentai probability alone.
+    fn rests_on_confident_hentai(output: &ClassifierOutput) -> Result<bool, ClassifierOutputError> {
+        let hentai = output.probability("hentai")?;
+        Ok(hentai >= HENTAI_CONFIDENT_PROBABILITY && output.probability("porn")? < hentai)
+    }
+}
+
+/// Scores `frame` with the model behind `run`, and checks a confident hentai result against the
+/// pictures in the frame.
+///
+/// Pages of text, such as documents, code and chats, are sometimes misread as line-art hentai with
+/// a probability above [`HENTAI_CONFIDENT_PROBABILITY`], which closed the editor. The result
+/// therefore counts fully only when a picture in the frame is explicit on its own. A frame without
+/// any, or with harmless ones such as a wallpaper behind the editor, is scored as unconfirmed. Only
+/// such results cost the extra inferences.
+pub fn infer_confirmed<E: From<ClassifierOutputError>>(
+    frame: &PreparedFrame,
+    mut run: impl FnMut(&PreparedFrame) -> Result<ClassifierOutput, E>,
+) -> Result<ImageInference, E> {
+    let output = run(frame)?;
+    if !ViddexaRiskMapper::rests_on_confident_hentai(&output)? {
+        return Ok(ViddexaRiskMapper::map(&output)?);
+    }
+    for region in picture_regions(frame) {
+        let Ok(picture) = frame.crop(region) else {
+            continue;
+        };
+        let picture = run(&picture)?;
+        if picture.probability("porn")? + picture.probability("hentai")?
+            >= PICTURE_SUPPORT_PROBABILITY
+        {
+            return Ok(ViddexaRiskMapper::map(&output)?);
+        }
+    }
+    Ok(ViddexaRiskMapper::weighted(
+        &output,
+        HENTAI_UNCONFIRMED_WEIGHT,
+    )?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picture_region::tests::{document, photo_in_document, screen};
     use karma_domain::RiskCategory;
 
     #[test]
@@ -210,6 +265,60 @@ mod tests {
 
         assert_eq!(inference.score_millis, 900);
         assert_eq!(inference.categories, vec![RiskCategory::Nudity]);
+    }
+
+    /// Scores `frame` with a model that returns `outputs` in turn, and counts its runs.
+    fn infer(frame: &PreparedFrame, outputs: Vec<ClassifierOutput>) -> (u16, usize) {
+        let mut outputs = outputs.into_iter();
+        let mut sizes = Vec::new();
+        let inference = infer_confirmed(frame, |input| {
+            sizes.push(input.dimensions());
+            Ok::<_, ClassifierOutputError>(outputs.next().unwrap())
+        })
+        .unwrap();
+        (inference.score_millis, sizes.len())
+    }
+
+    #[test]
+    fn document_misread_as_confident_hentai_stays_below_the_threshold() {
+        let misread = hentai_output(0.012, 0.971, 0.001, 0.016);
+
+        assert_eq!(infer(&screen(document), vec![misread]), (487, 1));
+    }
+
+    #[test]
+    fn harmless_picture_beside_text_does_not_confirm_hentai() {
+        let misread = hentai_output(0.012, 0.958, 0.0, 0.03);
+        let wallpaper = hentai_output(0.80, 0.05, 0.05, 0.10);
+
+        assert_eq!(
+            infer(&screen(photo_in_document), vec![misread, wallpaper]),
+            (479, 2)
+        );
+    }
+
+    #[test]
+    fn explicit_picture_confirms_hentai() {
+        let page = hentai_output(0.01, 0.97, 0.01, 0.01);
+        let picture = hentai_output(0.02, 0.60, 0.35, 0.03);
+
+        assert_eq!(
+            infer(&screen(photo_in_document), vec![page, picture]),
+            (980, 2)
+        );
+    }
+
+    #[test]
+    fn other_results_need_no_confirmation() {
+        // Porn, and hentai that is not confident, are scored from the frame alone.
+        let porn = hentai_output(0.03, 0.02, 0.95, 0.0);
+        assert_eq!(infer(&screen(document), vec![porn]), (970, 1));
+
+        let unconfirmed = hentai_output(0.06, 0.86, 0.0, 0.08);
+        assert_eq!(
+            infer(&screen(photo_in_document), vec![unconfirmed]),
+            (430, 1)
+        );
     }
 
     #[test]

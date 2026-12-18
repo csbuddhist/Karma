@@ -16,6 +16,7 @@ mod ocr_geometry;
 mod ocr_manifest;
 mod ocr_tensor;
 mod ocr_text;
+mod picture_region;
 mod preparation;
 mod scheduler;
 mod word_pack;
@@ -28,7 +29,7 @@ pub use frame::{
 };
 pub use frame_pipeline::{FramePipeline, ScheduledFrame};
 pub use image_classifier::{
-    ClassifierOutput, ClassifierOutputError, ImageClassifier, ViddexaRiskMapper,
+    ClassifierOutput, ClassifierOutputError, ImageClassifier, ViddexaRiskMapper, infer_confirmed,
 };
 pub use image_manifest::{
     ColorOrder, ImageInputContract, ImageManifestError, ImageModelManifest, ModelLabel,

@@ -1,8 +1,8 @@
 use std::{fmt, time::Instant};
 
 use karma_ai::{
-    ClassifierOutput, ImageClassifier, ImageInference, ImageInputContract, ImageTensorBuilder,
-    PreparedFrame, ViddexaRiskMapper,
+    ClassifierOutput, ClassifierOutputError, ImageClassifier, ImageInference, ImageInputContract,
+    ImageTensorBuilder, PreparedFrame, infer_confirmed,
 };
 use ndarray::{ArrayViewD, IxDyn};
 use ort::{
@@ -103,13 +103,18 @@ impl OnnxImageClassifier {
         Ok(logits.to_vec())
     }
 
-    fn classify_inner(&mut self, frame: &PreparedFrame) -> Result<ImageInference, InferenceError> {
+    fn run_output(&mut self, frame: &PreparedFrame) -> Result<ClassifierOutput, InferenceError> {
         let logits = self.run_logits(frame)?;
-        let probabilities = softmax(&logits)?;
-        let classified = ClassifierOutput::new(self.labels.clone(), probabilities)
-            .map_err(|_| InferenceError::new(InferenceErrorKind::OutputInvalid))?;
-        ViddexaRiskMapper::map(&classified)
-            .map_err(|_| InferenceError::new(InferenceErrorKind::OutputInvalid))
+        Ok(ClassifierOutput::new(
+            self.labels.clone(),
+            softmax(&logits)?,
+        )?)
+    }
+}
+
+impl From<ClassifierOutputError> for InferenceError {
+    fn from(_: ClassifierOutputError) -> Self {
+        Self::new(InferenceErrorKind::OutputInvalid)
     }
 }
 
@@ -118,7 +123,7 @@ impl ImageClassifier for OnnxImageClassifier {
 
     fn classify(&mut self, frame: &PreparedFrame) -> Result<ImageInference, Self::Error> {
         let started = Instant::now();
-        match self.classify_inner(frame) {
+        match infer_confirmed(frame, |input| self.run_output(input)) {
             Ok(inference) => {
                 let micros = started.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;
                 self.health.record_success(micros);
